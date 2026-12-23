@@ -1,6 +1,6 @@
 override SHELL := /bin/sh
-MPRLAB_GATEWAY_EXECUTABLE ?= mprlab-gateway
-export MPRLAB_GATEWAY_EXECUTABLE
+FWD_EXECUTABLE ?= fwd
+export FWD_EXECUTABLE
 override GO_SOURCES := $(shell find . -name '*.go' -not -path "./vendor/*" -not -path "./tests/*" -not -path "./tools/pinguin/vendor/*" -not -path "./.cache/*" -not -path "./tools/pinguin/.cache/*")
 override PINGUIN_DIR := tools/pinguin
 override STATICCHECK_VERSION := v0.8.2
@@ -402,7 +402,7 @@ ci: ci-checks ci-backend ci-mobile ci-integration
 
 release publish deploy:
 	@set -eu; application_root="$$(git rev-parse --show-toplevel </dev/null)"; \
-	gateway_executable="$${MPRLAB_GATEWAY_EXECUTABLE}"; \
+	gateway_executable="$${FWD_EXECUTABLE}"; \
 	if ! command -v "$${gateway_executable}" >/dev/null 2>&1; then \
 		printf 'required installed Gateway executable is missing: %s\n' "$${gateway_executable}" >&2; \
 		exit 2; \

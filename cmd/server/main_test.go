@@ -27,7 +27,6 @@ const (
 	testAPIKeyValue                 = "test-auth-token"
 	testTenantValue                 = "test-tenant"
 	testSessionSecretValue          = "test-session-secret"
-	testTauthBaseURLValue           = "http://tauth.test"
 	testTauthTenantIDValue          = "tenant-id"
 	testTauthSigningKeyValue        = "signing-key"
 	testTauthCookieNameValue        = "app_session"
@@ -95,7 +94,6 @@ func validServerConfigYAML(pinguinAddress string) string {
 		"auth:",
 		"  session_secret: \"" + testSessionSecretValue + "\"",
 		"  tauth:",
-		"    base_url: \"" + testTauthBaseURLValue + "\"",
 		"    tenant_id: \"" + testTauthTenantIDValue + "\"",
 		"    jwt_signing_key: \"" + testTauthSigningKeyValue + "\"",
 		"    session_cookie_name: \"" + testTauthCookieNameValue + "\"",

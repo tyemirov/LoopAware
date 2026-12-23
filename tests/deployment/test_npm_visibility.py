@@ -87,7 +87,7 @@ def fixture_environment(directory: Path, executable: Path) -> dict[str, str]:
         "CI": "1",
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_CONFIG_NOSYSTEM": "1",
-        "MPRLAB_GATEWAY_EXECUTABLE": str(executable),
+        "FWD_EXECUTABLE": str(executable),
     }
 
 
@@ -161,12 +161,9 @@ def controller_plan(executable: Path, directory: Path, manifest: bytes) -> subpr
 
 @pytest.fixture(scope="module")
 def gateway(tmp_path_factory: pytest.TempPathFactory) -> Gateway:
-    selected = shutil.which(os.environ["MPRLAB_GATEWAY_EXECUTABLE"])
+    selected = shutil.which(os.environ["FWD_EXECUTABLE"])
     assert selected is not None, "The selected installed Gateway executable must be available on PATH"
     executable = Path(selected).resolve(strict=True)
-    if executable.name == "mprlab-gateway-launcher":
-        installation = (executable.parent / "active").resolve(strict=True)
-        executable = installation / "runtime/bin/mprlab-gateway"
     ansible_root = executable.parents[1] / "deploy/ansible"
     directory = tmp_path_factory.mktemp("valid controller plan")
     validation = controller_plan(executable, directory, MANIFEST_PATH.read_bytes())
@@ -204,7 +201,7 @@ def test_lifecycle_make_environment(
     manifest = prepare_synthetic_application(repository, MANIFEST_PATH.read_bytes())
     shutil.copyfile(MANIFEST_PATH.parents[2] / "Makefile", repository / "Makefile")
     environment = fixture_environment(tmp_path, executable)
-    environment["MPRLAB_GATEWAY_EXECUTABLE"] = sys.executable
+    environment["FWD_EXECUTABLE"] = sys.executable
     environment["FIXTURE_GATEWAY"] = str(executable)
     selected_file = repository / manifest["environment"]["source"]
     expected = {name: "synthetic-policy-input" for name in [entry["variable"] for entry in manifest["environment"]["private_inputs"]]}
@@ -240,7 +237,7 @@ def test_lifecycle_make_environment(
     assert not extra_read.exists(), "The lifecycle wrapper sourced an unselected environment file"
     if scenario == "missing-selected-file":
         assert result.returncode != 0
-        assert manifest["environment"]["source"] in result.stderr
+        assert "/mprlab_resources/environment/source: requires a readable dotenv file" in result.stderr
         assert not receipt.exists()
     else:
         assert result.returncode == 0, result.stdout + result.stderr
@@ -386,7 +383,7 @@ def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) ->
     action_module = gateway.action_module
     executable = gateway.executable
     manifest = action_module._contract.mprlab_captured_manifest(json.dumps(capture))["mprlab_resources"]
-    publication = next(entry for entry in manifest["publications"]["npm"]["packages"] if entry["id"] == RESOURCE)
+    publication = next(entry for entry in manifest["targets"]["npm"]["packages"] if entry["id"] == RESOURCE)
     artifact = next(entry for entry in manifest["artifacts"]["npm_packages"] if entry["id"] == publication["artifact"])
 
     def run(*, ready_after: float = 78, error: str = "E404", operation: str = VERIFY_OPERATION,

@@ -61,7 +61,7 @@ if(process.env.PUBLIC_NATIVE_MODE==='metro'){
   for (const directory of [fixture.mobile, fixture.prepared]) writeFileSync(join(directory, 'mobile-build-operation'), boundary);
   const args = [join(fixture.mobile, 'scripts/build-store-artifact.mjs'), '--mobile-dir', fixture.prepared,
     '--output', join(fixture.directory, 'ios.ipa'), '--manifest', join(fixture.directory, 'ios.json'), '--release-timestamp', '2026-09-10T09:12:53Z'];
-  const environment = { ...fixture.environment, MPRLAB_APP_ROOT: privateRoot, MPRLAB_GATEWAY_EXECUTABLE: process.execPath,
+  const environment = { ...fixture.environment, MPRLAB_APP_ROOT: privateRoot, FWD_EXECUTABLE: process.execPath,
     MPRLAB_ARTIFACT_VERSION: '1.2.0', PUBLIC_NATIVE_RESULT: resultPath, PUBLIC_NATIVE_READY: readyPath };
   const invoke = () => spawnSync(process.execPath, args, { cwd: fixture.repository, env: environment, encoding: 'utf8', stdio: ['ignore','pipe','pipe'] });
   return { fixture, args, environment, invoke, resultPath, readyPath };

@@ -38,6 +38,37 @@ Pull request delivery remains separate.
 
 ## BugFixes
 
+- [x] [B195] (P1) Restore the dependency security audit.
+  The hosted Static checks job stopped in `make security-audit` on December 23, 2026. `govulncheck` reported six vulnerabilities in the Go 1.27.4 standard library, including GO-2026-7051, which also affects `golang.org/x/net` v0.62.0. The npm audit then reported GHSA-rfgr-cjwv-66j6 in `semver` for the test and mobile lockfiles.
+  The Go version is now 1.27.5 in `go.mod`, the production build image, the container base audit, and the first-failure checks. `golang.org/x/net` is v0.64.0, which also updates `golang.org/x/crypto` and `golang.org/x/text`. The affected lockfiles resolve `semver` 6.3.2 and 7.8.6 within the existing ranges.
+  `make security-audit` failed before the change and passed after it. The Go unit and race tests, lint, module consistency, first-failure, mobile release, and deployment policy checks also passed. The integration suite did not run.
+  Changed files include `go.mod`, `go.sum`, `Dockerfile`, `scripts/audit-container-bases.sh`, `tests/first-failure/frameworks.mjs`, `tests/package-lock.json`, `mobile/package-lock.json`, `mobile/prepared/package-lock.json`, `docs/setup.md`, and this tracker.
+
+- [x] [B194] (P1) {B193} Update the mobile signing fixture to the current FWD manifest structure.
+  `tests/mobile/fixtures/signing-context-resources.json` declared the obsolete `publications` catalog, and `tests/mobile/android-signing-context.mjs` set `selected.publications`. FWD v9.3.52 rejected both with `manifest structure contract: /mprlab_resources/publications: unknown field`. The hosted mobile job uses this fixture to install FWD, so it could not install a release that accepts the application manifest.
+  The fixture now declares its store deliveries under `targets`. The FWD v9.3.52 offline converter reported equivalence for all 183 field comparisons and produced the same targets.
+  The signing context test now also checks that the selected FWD runtime accepts the unmodified installation fixture.
+  The signing context test failed at manifest admission before the change. The Android signing, iOS adapter, hosted FWD setup, and hosted bundletool setup checks passed after it with FWD v9.3.52. The hosted mobile job did not run.
+  The repository Actions variable `FWD_VERSION` was set to v9.3.52 on December 23, 2026. `.mprlab/MOBILE-CI.md` specifies the minimum release.
+  Changed files include `tests/mobile/fixtures/signing-context-resources.json`, `tests/mobile/android-signing-context.mjs`, `.mprlab/MOBILE-CI.md`, and this tracker.
+
+- [x] [B193] (P1) Make the deployment manifest valid for the current FWD structure.
+  FWD v9.3.52 rejected `.mprlab/deploy/resources.yml` because it used the `publications` catalog, `publication` references, and a Pages site without a `snapshot`. `make deploy` stopped at manifest admission.
+  The manifest now uses the `resources`, `artifacts`, and `targets` catalogs. The FWD v9.3.52 offline converter produced it and reported equivalence for every compared field. Delivery bindings, provider destinations, state keys, and execution policy are unchanged. This change does not modify the service environment.
+  The three `missing-selected-file` cases expected the environment file path in the diagnostic. FWD reports the manifest location instead, so the cases now require `/mprlab_resources/environment/source: requires a readable dotenv file`.
+  The manifest contract test now covers the three catalogs, the image and Pages bindings, and the store and npm targets.
+  Before the change, the deployment policy suite failed at manifest admission. After it, all 32 cases, the `cmd/configaudit` Go tests, and `make config-audit` passed with FWD v9.3.52. No release, publication, or deployment ran.
+  Changed files include `.mprlab/deploy/resources.yml`, `cmd/configaudit/main_test.go`, `tests/deployment/test_npm_visibility.py`, `docs/deployment.md`, `.mprlab/POLICY.REPOSITORY.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, and this tracker.
+
+- [x] [B192] (P1) Remove the TAuth service dependency from LoopAware startup.
+  LoopAware verifies TAuth session cookies locally, but three declarations made its startup depend on the TAuth service.
+  The selected manifest bound `TAUTH_BASE_URL` to the `tauth.http` capability, so an unhealthy TAuth service could block a LoopAware deployment. The server required `auth.tauth.base_url`, but no code used it. The Compose files started TAuth before LoopAware, Pingwin, and the proxy, and the integration stack waited for the TAuth health check.
+  The server config, environment examples, and manifest no longer contain the TAuth address. The server rejects `auth.tauth.base_url` as an unknown field. No Compose service depends on TAuth. The local stacks still include TAuth for sign-in. The integration stack runs no TAuth service because its tests simulate the TAuth endpoints or sign session cookies with the test key.
+  The new Compose, manifest, and server config regressions failed before the change and pass after it.
+  All 507 browser and API scenarios passed on the stack without TAuth. The affected Go tests, Go static checks, config audit, browser security audit, and integration runner checks passed.
+  FWD v9.3.41 accepted the manifest structure, and 29 of 32 deployment policy cases passed. The other three cases fail the same way on the previous commit. FWD v9.3.52 rejects the existing `publications` catalog, which this change does not modify.
+  Changed files include `.mprlab/deploy/resources.yml`, `internal/serverconfig/config.go`, `docker-compose.yml`, `docker-compose.computercat.yml`, `tests/docker-compose.yml`, `configs/config.loopaware.yml`, the LoopAware environment examples and test fixtures, `tests/configs/ghttp.env`, both `tauth_independence_test.go` files, `docs/setup.md`, `docs/development.md`, `ARCHITECTURE.md`, and this tracker. The three TAuth integration service fixtures are removed.
+
 - [x] [B191] (P2) Remove manual refresh and save controls from dashboard surfaces.
   The Feedback tab no longer has a Refresh feedback control. New feedback arrives through the feedback event stream. Feedback created while the stream was disconnected used to require that control, so the dashboard now reloads the selected site's feedback when the stream reconnects. The widget test page no longer has a Save widget settings control or a redirect to the dashboard. It saves bubble side, bottom offset, and accent color automatically after each change and shows Saving…, Saved., or Save failed. Its controls stay disabled until the current site settings load, so an early change cannot overwrite them with default values.
   New browser regressions cover live feedback without a refresh control, feedback created during a stream outage, automatic widget test saves, and the pending and failed save states. The live-persistence suite passed. The outage regression failed when the reconnection reload was removed.
@@ -4081,6 +4112,45 @@ Pull request delivery remains separate.
   `web/terms/index.html`, and `web/app/index.html`.
 
 ## Improvements
+
+- [x] [I084] (P2) {B192} Remove the TAuth readiness check from the integration stack
+  Goal: The integration stack starts without a TAuth health check.
+  The original request moved the `la-tauth` health check to `/healthz` and waited for TAuth I239 to publish that path.
+  Resolution: B192 removed the TAuth service and its health check from the integration stack. TAuth I239 no longer affects this repository.
+
+- [ ] [I083] (P1) Adopt versioned schema migrations for the LoopAware database.
+  Goal: LoopAware changes its persistent schema only through gormigrate schema migrations. New and existing databases get the same sequence of schema migrations.
+  Smith I016 makes versioned schema migrations mandatory for each Go application with a persistent database. The Governor normalizer warns that `go.mod` requires `gorm.io/gorm` without a direct `github.com/go-gormigrate/gormigrate/v2` requirement.
+  The Pingwin v1.2.0 deployment failed because GORM `AutoMigrate` ran only on an empty database.
+  The next Governor update adds these rules to `.mprlab/POLICY.md` and to the Persistence and Testing sections of `.mprlab/AGENTS.GO.md`.
+  Smith I017 adds a shared schema migration runner and schema check to `tyemirov/utils`. If that package is released before this work starts, use it.
+  Database inventory:
+  - LoopAware database: `database.driver` and `database.dsn` (`DB_DRIVER`, `DB_DSN`), deployed at `/app/data/loopaware.sqlite` in volume `mprlab-nginx-gateway_loopaware-data`. It holds the 17 `internal/model` tables and `traffic_audit_migrations`.
+  - `docker-compose.computercat.yml` declares a ComputerCat stack with its own `loopaware-data` volume. Confirm whether that database is live, and add it to the inventory if it is.
+  Current schema code:
+  - `storage.AutoMigrate` in `internal/storage/database.go` runs without a transaction at each start. It drops three legacy indexes, runs `AutoMigrate`, and runs six backfills.
+  - `MigrateBrowserAuditVisits` is a one-off data migration with the hand-rolled marker table `traffic_audit_migrations`.
+  - `cmd/server` stops when either step fails. No schema check exists.
+  - The deployed DSN sets `_foreign_keys=on`, which the database driver ignores.
+  Requirements:
+  - Record the database inventory in a source-controlled document.
+  - Before adoption, make the schemas of all live databases in the inventory equal.
+  - Set the baseline schema to that live schema. Include each orphaned column, which is a column that the live database has and the current models do not declare.
+  - In the first schema migration, use frozen model copies of the baseline schema. On a database without application tables, make the baseline schema. On a database with the baseline tables, run the schema check against the baseline schema.
+  - Remove the orphaned columns in a later schema migration.
+  - Remove `storage.AutoMigrate`. Do not call ORM schema synchronization outside a schema migration.
+  - Confirm that each live database contains the result of the backfills, the index drops, and `MigrateBrowserAuditVisits`. Then remove them and the `traffic_audit_migrations` marker table.
+  - Apply the pending schema migrations and the schema check in one transaction. If the schema check finds a difference, roll back the transaction.
+  - The `loopaware-api` service (`cmd/server`) is the one process that applies the schema migrations. No other process opens the database.
+  - Start and serve requests when the database is unavailable or fails the schema check. Until the schema check succeeds, each database operation fails with an error that names the database and the cause.
+  - If the database is unavailable or a schema migration fails, try the schema migrations again at the next connection attempt.
+  - Do not add down migrations.
+  Validation:
+  - In unit tests, make a new database only through the schema migrations. Then run the schema check. The test must fail when a model changes without a schema migration.
+  - Apply the schema migrations to a copy of the baseline schema with its rows. Verify that the rows stay.
+  - Apply the other schema migration tests in the Testing section of `.mprlab/AGENTS.GO.md`.
+  - Verify that the Governor normalizer gives no schema migration warning for `go.mod`.
+  - Run `make ci`.
 
 - [x] [I082] (P1) {I081} Replace the text lists below the web location map with a Locations table.
   Evidence: Below the web location map, the Locations panel prints three text lists: Locations by area, for example `California, United States · 5 unique visitors · 841 page views · IP estimate: 841 page views`, Countries without map outlines, and Location context. These lines repeat the counts in long, hard-to-read strings.

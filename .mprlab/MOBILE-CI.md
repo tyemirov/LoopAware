@@ -12,14 +12,15 @@ The job adds its installation directory through `GITHUB_PATH`. The download uses
 The pinned artifact comes from the [official Google release](https://github.com/google/bundletool/releases/tag/1.18.3).
 The SDK checks Node, npm, Java, and bundletool before the controlled Gradle boundary.
 This signing fixture stops before bundle compilation and does not require Android SDK build tools.
-The job installs the published Gateway `v9.3.27` package for `linux-amd64` before `make ci-mobile`.
+Set the Actions variable `FWD_VERSION` to the exact published `fwd` release tag. The job verifies the GitHub asset digest before extraction and installs the `linux-amd64` package before `make ci-mobile`.
+Select v9.3.42 or later. Earlier releases reject the application manifest and the signing fixture manifest.
 The installer uses the synthetic signing fixture manifest and synthetic inputs.
 The application deployment manifest and private inputs stay unchanged.
 
 ## Release Access
 
 Set the repository Actions secret `MPRLAB_GATEWAY_READ_TOKEN` before the hosted job runs.
-Use a credential limited to `MarcoPoloResearchLab/mprlab-gateway` with repository `Contents: read` permission.
+Use a credential limited to `MarcoPoloResearchLab/fwd` with repository `Contents: read` permission.
 GitHub documents this permission for [release asset downloads](https://docs.github.com/en/rest/releases/assets#get-a-release-asset).
 The workflow supplies this credential only to the runtime setup step as `GH_TOKEN`.
 The setup step requires this credential and does not select another token.

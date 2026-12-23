@@ -15,8 +15,6 @@ services:
 
   la-pinguin:
     container_name: la-pinguin
-    depends_on:
-      - la-tauth
     image: ghcr.io/tyemirov/pingwin:latest
     restart: unless-stopped
     pull_policy: always
@@ -49,8 +47,6 @@ services:
     depends_on:
       la-pinguin:
         condition: service_started
-      la-tauth:
-        condition: service_started
     expose:
       - "8080"
     volumes:
@@ -82,7 +78,6 @@ services:
       - "/=X-Permitted-Cross-Domain-Policies:none"
     depends_on:
       - loopaware-api
-      - la-tauth
     ports:
       - "4443:4443"
     env_file:

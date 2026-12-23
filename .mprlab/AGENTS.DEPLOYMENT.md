@@ -9,7 +9,8 @@ Apply this section when the task changes or validates a selected application man
 
 - Keep the selected application manifest versionless.
 - Keep `owner`, `release`, and `lifecycle` as the required baseline fields.
-- Use the fixed `artifacts`, `publications`, and `targets` catalogs.
+- Use the three catalogs `resources`, `artifacts`, and `targets`.
+- Reject authored `publications` and `publication` references.
 - Use explicit identity lists and ordered command lists.
 - Declare CI and execution policy in the selected manifest's `lifecycle` field.
 - Apply the current iOS baseline below and validate the selected manifest against the installed Gateway schema.
@@ -51,16 +52,16 @@ Apply this section to deployment or publication work for a browser frontend.
 
 Apply this section when the repository uses the selected-manifest lifecycle or owns Gateway infrastructure operations.
 
-- Use the installed `mprlab-gateway` runtime for application and infrastructure operations.
+- Use the installed `fwd` runtime for application and infrastructure operations.
 - Use `make deploy` for the complete application lifecycle.
 - Use `make release` for preparation or `make publish` to finish at verified publication.
 - Pass the selected application Git root through `--app-root`.
-- Use `MPRLAB_GATEWAY_EXECUTABLE` for an explicit installed command.
+- Use `FWD_EXECUTABLE` for an explicit installed command.
 - Preserve application source validation, release policy, resource ownership, private inputs, and sealed receipts.
 - Keep each operation and its child calls on one captured runtime package and dependency environment.
-- Keep Gateway inventory and private config under `MPRLAB_GATEWAY_OPERATOR_ROOT`.
-- Use `$HOME/.config/mprlab-gateway` as the default operator root.
-- Select an explicit version with `mprlab-gateway install --version <version>` to change the active runtime.
+- Keep Gateway inventory and private config under `FWD_OPERATOR_ROOT`.
+- Use `$HOME/.config/fwd` as the default operator root.
+- Select an explicit version with `fwd install --version <version>` to change the active runtime.
 - Keep installation, application operations, and operator-controlled production activation as separate gates.
 - Repeat the same lifecycle command after correcting a failure. Gateway owns reconciliation and local pipeline cleanup.
 

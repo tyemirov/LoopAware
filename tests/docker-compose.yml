@@ -1,42 +1,4 @@
 services:
-  tauth-bootstrap:
-    image: ghcr.io/tyemirov/tauth:latest
-    platform: ${LOOPAWARE_TEST_IMAGE_PLATFORM:-linux/amd64}
-    restart: "no"
-    pull_policy: always
-    command: ["console-bootstrap", "--tenant-file", "/config/console.yml"]
-    env_file:
-      - ./configs/tauth-service.env
-    volumes:
-      - tauth-data:/data
-      - ./configs/tauth-service.yml:/config/service.yml:ro
-      - ./configs/tauth-console.yml:/config/console.yml:ro
-    healthcheck:
-      disable: true
-
-  la-tauth:
-    image: ghcr.io/tyemirov/tauth:latest
-    platform: ${LOOPAWARE_TEST_IMAGE_PLATFORM:-linux/amd64}
-    restart: unless-stopped
-    pull_policy: always
-    env_file:
-      - ./configs/tauth-service.env
-    depends_on:
-      tauth-bootstrap:
-        condition: service_completed_successfully
-    expose:
-      - "8082"
-    volumes:
-      - tauth-data:/data
-      - ./configs/tauth-service.yml:/config/service.yml:ro
-    healthcheck:
-      test: ["CMD", "wget", "-O-", "http://localhost:8082/health"]
-      start_interval: 1s
-      interval: 30s
-      start_period: 30s
-      timeout: 2s
-      retries: 6
-
   la-pinguin:
     image: ghcr.io/tyemirov/pingwin:latest
     platform: ${LOOPAWARE_TEST_IMAGE_PLATFORM:-linux/amd64}
@@ -44,8 +6,6 @@ services:
     pull_policy: always
     env_file:
       - ./configs/pinguin.env
-    depends_on:
-      - la-tauth
     expose:
       - "8081"
     volumes:
@@ -69,8 +29,6 @@ services:
       TRUSTED_PROXY_CIDR: ${LOOPAWARE_TEST_NETWORK_PREFIX-10.203.242}.10/32
     depends_on:
       la-pinguin:
-        condition: service_started
-      la-tauth:
         condition: service_started
     expose:
       - "8080"
@@ -103,7 +61,6 @@ services:
       - "/=X-Permitted-Cross-Domain-Policies:none"
     depends_on:
       - loopaware-api
-      - la-tauth
     env_file:
       - ./configs/ghttp.env
     volumes:
@@ -118,7 +75,6 @@ services:
 volumes:
   loopaware-data:
   pinguin-data:
-  tauth-data:
 
 networks:
   default:

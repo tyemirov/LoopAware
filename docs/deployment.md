@@ -19,6 +19,15 @@ Confirm publication and deployment from their operation results.
 LoopAware declares its complete production shape in `.mprlab/deploy/resources.yml`. That permanent versionless manifest is the only tracked production lifecycle declaration. It declares backend services, retained data, runtime endpoints, public routing, and GitHub Pages delivery.
 It also declares the React Native package, native mobile artifacts, and private input references.
 
+The manifest uses three catalogs:
+
+- `resources` identifies the existing GHCR repository.
+- `artifacts` declares the outputs that LoopAware builds.
+- `targets` declares each required result and the artifact that it uses.
+
+This structure requires FWD v9.3.42 or later. FWD v9.3.41 and earlier releases use a separate `publications` catalog and reject this manifest.
+Keep each `binding` value unchanged. FWD uses it to identify existing deliveries.
+
 Gateway assigns a CalVer release version, which the bundled npm package also uses. The native store versions follow the platform settings below.
 
 Run the complete lifecycle from the clean, synchronized default branch:
@@ -34,7 +43,7 @@ After correcting a failure, repeat the same lifecycle command. Gateway reconcile
 
 ## Gateway execution
 
-Set `MPRLAB_GATEWAY_EXECUTABLE` to select an explicit installed executable.
+Set `FWD_EXECUTABLE` to select an explicit installed executable.
 Each Gateway call uses `CI=1` and closed standard input.
 The selected manifest disables the lifecycle CI stage.
 Run `make ci` separately for source validation.

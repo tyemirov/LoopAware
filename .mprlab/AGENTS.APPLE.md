@@ -39,7 +39,7 @@ Keep separate named products and workflows when an application has both distribu
 
 ## Ownership
 
-MPRLab-Gateway owns shared native build execution, signing, store publication, and release evidence.
+fwd owns shared native build execution, signing, store publication, and release evidence.
 Each application owns its identifiers, native project, shared scheme, dependencies, version policy, and selected private inputs.
 
 - Keep iOS identifiers and build inputs in the application adapter and the selected deployment manifest.

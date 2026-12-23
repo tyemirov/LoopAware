@@ -61,7 +61,6 @@ Use these non-secret LoopAware values for the local Compose topology:
 | `TRUSTED_PROXY_CIDR` | `172.30.240.10/32` |
 | `DB_DRIVER` | `sqlite` |
 | `DB_DSN` | `file:/app/data/loopaware.sqlite?_foreign_keys=on` |
-| `TAUTH_BASE_URL` | `http://la-tauth:8082` |
 | `PINGUIN_ADDR` | `la-pinguin:50051` |
 
 Keep the three LoopAware authentication inputs consistent with their TAuth tenant values:
@@ -114,7 +113,6 @@ database:
 auth:
   session_secret: "${SESSION_SECRET}"
   tauth:
-    base_url: "${TAUTH_BASE_URL}"
     tenant_id: "${TAUTH_TENANT_ID}"
     jwt_signing_key: "${TAUTH_JWT_SIGNING_KEY}"
     session_cookie_name: "${TAUTH_SESSION_COOKIE_NAME}"
@@ -148,7 +146,6 @@ The local Compose env files provide shell values for placeholders used by `confi
 | `DB_DRIVER`            | ✅        | Storage driver (`sqlite`)                             |
 | `DB_DSN`               | ✅        | Driver-specific DSN                                         |
 | `SESSION_SECRET`       | ✅        | 32+ byte secret for subscription confirmation tokens        |
-| `TAUTH_BASE_URL`       | ✅        | Base URL for the TAuth API                                  |
 | `TAUTH_TENANT_ID`      | ✅        | Tenant identifier configured in TAuth                       |
 | `TAUTH_JWT_SIGNING_KEY`| ✅        | JWT signing key used to validate `app_session`              |
 | `TAUTH_SESSION_COOKIE_NAME` | ✅   | Session cookie name set by TAuth                            |
@@ -242,7 +239,6 @@ APP_ADDR=:8080 \
 DB_DRIVER=sqlite \
 DB_DSN="file:loopaware.sqlite?_foreign_keys=on" \
 SESSION_SECRET=$(openssl rand -hex 32) \
-TAUTH_BASE_URL=http://localhost:8081 \
 TAUTH_TENANT_ID=loopaware \
 TAUTH_JWT_SIGNING_KEY=replace-with-tauth-jwt-signing-key \
 TAUTH_SESSION_COOKIE_NAME=loopaware_development_session \
@@ -258,7 +254,8 @@ config in `web/config.yml` and serve `web/` from the frontend origin or reverse 
 `/api`, and `/auth`.
 
 Then open `/app` on that frontend origin to trigger the shared sign-in flow.
-Make sure TAuth runs at `auth.tauth.base_url` with the tenant from `auth.tauth.tenant_id`.
+Browser sign-in requires the TAuth service that `web/config-ui.yaml` selects, with the tenant from `auth.tauth.tenant_id`.
+LoopAware verifies session cookies locally with `auth.tauth.jwt_signing_key`. It starts and reports health without a running TAuth service.
 Administrators listed in `configs/config.loopaware.yml` can manage every site. Other users see their owned or created sites and sites with their email assigned as a team member.
 
 The static frontend uses literal `@latest` CDN URLs for the three MPR UI assets.
@@ -350,7 +347,7 @@ $EDITOR configs/.env.loopaware configs/.env.tauth configs/.env.pinguin configs/.
 
 The compose file binds `configs/config.loopaware.yml` into the LoopAware container at `/app/configs/config.loopaware.yml`
 and loads per-service placeholder values via `env_file` from `configs/.env.*`.
-The production Dockerfile pins the Go 1.27.4/Alpine 3.24 build image and Alpine 3.24 runtime image by multi-architecture manifest-list digests.
+The production Dockerfile pins the Go 1.27.5/Alpine 3.24 build image and Alpine 3.24 runtime image by multi-architecture manifest-list digests.
 When you advance a base, update its human-readable tag and digest together.
 The container runs as root so the SQLite data volume remains writable.
 

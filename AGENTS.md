@@ -44,10 +44,10 @@ All rules for validation, error handling, invariants, and "confident programming
 
 ### Build & Test Commands
 
-- Use the repository `Makefile` for local automation. Invoke `make test`, `make lint`, `make ci`, or other documented targets instead of running ad-hoc tool commands.
+- Use the repository `Makefile` for local automation. Invoke `make test`, `make lint`, or other documented focused targets instead of running ad-hoc tool commands.
 - `make test` runs the canonical test suite for the active stack.
 - `make lint` enforces linting rules before code review.
-- `make ci` mirrors the CI workflow. Use the final validation gate in `.mprlab/POLICY.md`, including equivalent pull-request CI.
+- `make ci` is the full CI gate. Run `make ci` only as the mandatory full CI authority in `.mprlab/POLICY.md` allows.
 
 ## Workflow
 
@@ -81,7 +81,7 @@ Operational playbook for working in this repository. Use it to coordinate planni
 
 ### Testing & Tooling
 
-- Use `Makefile` targets (`make test`, `make lint`, `make ci`) for local verification.
+- Use focused `Makefile` targets such as `make test` and `make lint` for local verification.
 - Run stack-specific formatters only when the issue requires local validation output or explicit formatting changes.
 
 ### Git & Release Flow

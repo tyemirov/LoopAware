@@ -28,7 +28,7 @@ const timestamp = options.get("--release-timestamp");
 const milliseconds = Date.parse(timestamp);
 if (!Number.isFinite(milliseconds) || new Date(milliseconds).toISOString().replace(".000Z", "Z") !== timestamp) throw new Error("Release timestamp must use canonical UTC seconds.");
 const versioning = createMobileCalVerVersion(timestamp);
-const gateway = process.env.MPRLAB_GATEWAY_EXECUTABLE;
+const gateway = process.env.FWD_EXECUTABLE;
 if (!gateway || !isAbsolute(gateway)) throw new Error("Release requires the authoritative gateway executable.");
 const config = JSON.parse(await readFile(join(sourceRoot, "app.config.snapshot.json"), "utf8")).expo;
 const request = {

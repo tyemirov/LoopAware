@@ -15,8 +15,6 @@ services:
   
   la-pinguin:
     container_name: la-pinguin
-    depends_on:
-      - la-tauth
     image: ghcr.io/tyemirov/pingwin:latest
     restart: unless-stopped
     pull_policy: always
@@ -44,8 +42,6 @@ services:
     x-config-audit-env-file: ./tests/configs/loopaware.local.env
     depends_on:
       la-pinguin:
-        condition: service_started
-      la-tauth:
         condition: service_started
     volumes:
       - loopaware-data:/app/data
@@ -89,7 +85,6 @@ services:
     x-config-audit-env-file: ./tests/configs/ghttp.env
     depends_on:
       - loopaware
-      - la-tauth
     volumes:
       - ./web:/data:ro
     ports:

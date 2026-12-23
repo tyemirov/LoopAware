@@ -225,7 +225,20 @@ mprlab_resources:
         private_inputs:
             operations: []
     owner: loopaware
-    publications:
+    release:
+        scheme: calver
+    resources:
+        ghcr:
+            repositories:
+                - existing:
+                    repository: ghcr.io/tyemirov/loopaware
+                  id: backend-image
+    targets:
+        access:
+            hosts:
+                - elevation_password:
+                    input: deploy-sudo-password-tutosh
+                  host: tutosh
         app_store_connect:
             ios:
                 - app_store_id: "6788555440"
@@ -235,43 +248,6 @@ mprlab_resources:
                   destination: testflight
                   id: mobile-ios
                   track: internal
-        ghcr:
-            images:
-                - artifact: backend-image
-                  id: backend-image
-                  repository: ghcr.io/tyemirov/loopaware
-        github_pages:
-            sites:
-                - artifact: website
-                  branch: gh-pages
-                  domain: loopaware.mprlab.com
-                  id: website
-                  marker:
-                    path: /.mprlab-release.json
-                  repository: tyemirov/loopaware
-        google_play:
-            applications:
-                - artifact:
-                    id: mobile
-                    platform: android
-                  destination: google_play
-                  id: mobile-android
-                  track: internal
-        npm:
-            packages:
-                - access: public
-                  artifact: react-native-client
-                  id: react-native-client
-                  registry: https://registry.npmjs.org/
-                  tag: latest
-    release:
-        scheme: calver
-    targets:
-        access:
-            hosts:
-                - elevation_password:
-                    input: deploy-sudo-password-tutosh
-                  host: tutosh
         docker_compose:
             projects:
                 - id: runtime
@@ -325,9 +301,6 @@ mprlab_resources:
                           target: website
                         - input: session-secret
                           name: SESSION_SECRET
-                        - capability: tauth.http
-                          component: url
-                          name: TAUTH_BASE_URL
                         - input: tauth-tenant-jwt-signing-key-loopaware
                           name: TAUTH_JWT_SIGNING_KEY
                         - name: TAUTH_SESSION_COOKIE_NAME
@@ -338,7 +311,9 @@ mprlab_resources:
                           value: 192.168.96.0/20
                       id: loopaware-api
                       image:
-                        publication: backend-image
+                        artifact: backend-image
+                        binding: backend-image
+                        registry: backend-image
                       mounts:
                         - read_only: false
                           target: /app/data
@@ -357,8 +332,23 @@ mprlab_resources:
         github_pages:
             sites:
                 - id: website
-                  publication: website
+                  snapshot:
+                    artifact: website
+                    binding: website
+                    branch: gh-pages
+                    domain: loopaware.mprlab.com
+                    marker:
+                        path: /.mprlab-release.json
+                    repository: tyemirov/loopaware
                   url: https://loopaware.mprlab.com/
+        google_play:
+            applications:
+                - artifact:
+                    id: mobile
+                    platform: android
+                  destination: google_play
+                  id: mobile-android
+                  track: internal
         ingress:
             caddy:
                 routes:
@@ -381,6 +371,7 @@ mprlab_resources:
                           upstream: loopaware.http
                       hostname: loopaware-api.mprlab.com
                       id: loopaware-api-ingress
+                      listener: https
                       operations:
                         - name: app-deploy
                           polling:
@@ -395,6 +386,12 @@ mprlab_resources:
                             request: 30s
                             shutdown: 30s
                             startup: 1m
-                      listener: https
                       tls:
                         mode: automatic
+        npm:
+            packages:
+                - access: public
+                  artifact: react-native-client
+                  id: react-native-client
+                  registry: https://registry.npmjs.org/
+                  tag: latest
