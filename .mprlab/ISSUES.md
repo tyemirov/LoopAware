@@ -38,6 +38,12 @@ Pull request delivery remains separate.
 
 ## BugFixes
 
+- [x] [B195] (P1) Restore the dependency security audit.
+  The hosted Static checks job stopped in `make security-audit` on December 23, 2026. `govulncheck` reported six vulnerabilities in the Go 1.27.4 standard library, including GO-2026-7051, which also affects `golang.org/x/net` v0.62.0. The npm audit then reported GHSA-rfgr-cjwv-66j6 in `semver` for the test and mobile lockfiles.
+  The Go version is now 1.27.5 in `go.mod`, the production build image, the container base audit, and the first-failure checks. `golang.org/x/net` is v0.64.0, which also updates `golang.org/x/crypto` and `golang.org/x/text`. The affected lockfiles resolve `semver` 6.3.2 and 7.8.6 within the existing ranges.
+  `make security-audit` failed before the change and passed after it. The Go unit and race tests, lint, module consistency, first-failure, mobile release, and deployment policy checks also passed. The integration suite did not run.
+  Changed files include `go.mod`, `go.sum`, `Dockerfile`, `scripts/audit-container-bases.sh`, `tests/first-failure/frameworks.mjs`, `tests/package-lock.json`, `mobile/package-lock.json`, `mobile/prepared/package-lock.json`, `docs/setup.md`, and this tracker.
+
 - [x] [B194] (P1) {B193} Update the mobile signing fixture to the current FWD manifest structure.
   `tests/mobile/fixtures/signing-context-resources.json` declared the obsolete `publications` catalog, and `tests/mobile/android-signing-context.mjs` set `selected.publications`. FWD v9.3.52 rejected both with `manifest structure contract: /mprlab_resources/publications: unknown field`. The hosted mobile job uses this fixture to install FWD, so it could not install a release that accepts the application manifest.
   The fixture now declares its store deliveries under `targets`. The FWD v9.3.52 offline converter reported equivalence for all 183 field comparisons and produced the same targets.
