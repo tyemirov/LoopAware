@@ -4082,6 +4082,47 @@ Pull request delivery remains separate.
 
 ## Improvements
 
+- [!] [I084] (P2) {I239@https://github.com/tyemirov/TAuth} Check TAuth readiness at `/healthz` in the integration stack
+  Goal: The integration stack starts when TAuth reports readiness at its current health path.
+  TAuth I239 replaces `/health` with `/healthz` and keeps no alias. The response is HTTP 200 with the plain text body `OK`.
+  The `la-tauth` health check in `tests/docker-compose.yml` now requests `/healthz`.
+  Validation: With a TAuth image built from the I239 source, Compose reported `la-tauth` healthy. The complete integration suite was not run.
+  Blocked: The published `ghcr.io/tyemirov/tauth:latest` image does not serve `/healthz` yet. The integration stack start fails until TAuth publishes I239.
+
+- [ ] [I083] (P1) Adopt versioned schema migrations for the LoopAware database.
+  Goal: LoopAware changes its persistent schema only through gormigrate schema migrations. New and existing databases get the same sequence of schema migrations.
+  Smith I016 makes versioned schema migrations mandatory for each Go application with a persistent database. The Governor normalizer warns that `go.mod` requires `gorm.io/gorm` without a direct `github.com/go-gormigrate/gormigrate/v2` requirement.
+  The Pingwin v1.2.0 deployment failed because GORM `AutoMigrate` ran only on an empty database.
+  The next Governor update adds these rules to `.mprlab/POLICY.md` and to the Persistence and Testing sections of `.mprlab/AGENTS.GO.md`.
+  Smith I017 adds a shared schema migration runner and schema check to `tyemirov/utils`. If that package is released before this work starts, use it.
+  Database inventory:
+  - LoopAware database: `database.driver` and `database.dsn` (`DB_DRIVER`, `DB_DSN`), deployed at `/app/data/loopaware.sqlite` in volume `mprlab-nginx-gateway_loopaware-data`. It holds the 17 `internal/model` tables and `traffic_audit_migrations`.
+  - `docker-compose.computercat.yml` declares a ComputerCat stack with its own `loopaware-data` volume. Confirm whether that database is live, and add it to the inventory if it is.
+  Current schema code:
+  - `storage.AutoMigrate` in `internal/storage/database.go` runs without a transaction at each start. It drops three legacy indexes, runs `AutoMigrate`, and runs six backfills.
+  - `MigrateBrowserAuditVisits` is a one-off data migration with the hand-rolled marker table `traffic_audit_migrations`.
+  - `cmd/server` stops when either step fails. No schema check exists.
+  - The deployed DSN sets `_foreign_keys=on`, which the database driver ignores.
+  Requirements:
+  - Record the database inventory in a source-controlled document.
+  - Before adoption, make the schemas of all live databases in the inventory equal.
+  - Set the baseline schema to that live schema. Include each orphaned column, which is a column that the live database has and the current models do not declare.
+  - In the first schema migration, use frozen model copies of the baseline schema. On a database without application tables, make the baseline schema. On a database with the baseline tables, run the schema check against the baseline schema.
+  - Remove the orphaned columns in a later schema migration.
+  - Remove `storage.AutoMigrate`. Do not call ORM schema synchronization outside a schema migration.
+  - Confirm that each live database contains the result of the backfills, the index drops, and `MigrateBrowserAuditVisits`. Then remove them and the `traffic_audit_migrations` marker table.
+  - Apply the pending schema migrations and the schema check in one transaction. If the schema check finds a difference, roll back the transaction.
+  - The `loopaware-api` service (`cmd/server`) is the one process that applies the schema migrations. No other process opens the database.
+  - Start and serve requests when the database is unavailable or fails the schema check. Until the schema check succeeds, each database operation fails with an error that names the database and the cause.
+  - If the database is unavailable or a schema migration fails, try the schema migrations again at the next connection attempt.
+  - Do not add down migrations.
+  Validation:
+  - In unit tests, make a new database only through the schema migrations. Then run the schema check. The test must fail when a model changes without a schema migration.
+  - Apply the schema migrations to a copy of the baseline schema with its rows. Verify that the rows stay.
+  - Apply the other schema migration tests in the Testing section of `.mprlab/AGENTS.GO.md`.
+  - Verify that the Governor normalizer gives no schema migration warning for `go.mod`.
+  - Run `make ci`.
+
 - [x] [I082] (P1) {I081} Replace the text lists below the web location map with a Locations table.
   Evidence: Below the web location map, the Locations panel prints three text lists: Locations by area, for example `California, United States · 5 unique visitors · 841 page views · IP estimate: 841 page views`, Countries without map outlines, and Location context. These lines repeat the counts in long, hard-to-read strings.
   Requirements: Show the ranked areas in one table below the map with unique visitor and page view columns, as the mobile Locations table does. Mark the evidence of each area with a pill: `Edge`, `IP estimate`, or `Edge + IP`. List browser language, browser time zone, local network, and unknown location rows in a separate `Not on the map` group. Keep the map caption and the DB-IP attribution. Show the table without the map when nothing maps, and show the locations placeholder when the report is empty.
