@@ -34,7 +34,7 @@ After correcting a failure, repeat the same lifecycle command. Gateway reconcile
 
 ## Gateway execution
 
-Set `MPRLAB_GATEWAY_EXECUTABLE` to select an explicit installed executable.
+Set `FWD_EXECUTABLE` to select an explicit installed executable.
 Each Gateway call uses `CI=1` and closed standard input.
 The selected manifest disables the lifecycle CI stage.
 Run `make ci` separately for source validation.
