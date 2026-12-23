@@ -22,7 +22,7 @@ async function openWidgetPage(page, siteId, options) {
   if (resolvedOptions.apiOrigin) {
     params.set('api_origin', resolvedOptions.apiOrigin);
   }
-  await page.goto(`${basePath}?${params.toString()}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${basePath}?${params.toString()}${resolvedOptions.fragment || ''}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#widget-integration-status')).toContainText('Loaded');
   await page.locator('#mp-feedback-bubble').waitFor();
 }
@@ -156,6 +156,24 @@ test('widget submission shows success message', async ({ page }) => {
   await feedbackResponse;
   expect(JSON.parse(request.postData() || '{}')).toMatchObject({ contact: 'widget@example.com', message: 'Widget feedback', sentiment: '', source_url: sourceURL });
   await expect(page.locator('#mp-feedback-sentiment-happy')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#mp-feedback-panel')).toContainText('Thanks! Sent.');
+});
+
+test('widget submission leaves the page address fragment out of the request', async ({ page }) => {
+  const fragment = '#i/private-link-token';
+  await openWidgetPage(page, site.id, { fragment });
+  const pageURL = page.url();
+  expect(pageURL.endsWith(fragment)).toBe(true);
+  await page.locator('#mp-feedback-bubble').click();
+  await page.locator('#mp-feedback-contact').fill('widget@example.com');
+  await page.locator('#mp-feedback-message').fill('Feedback from a private link');
+  const feedbackRequest = page.waitForRequest((request) => request.url().includes('/public/feedback') && request.method() === 'POST');
+  const feedbackResponse = page.waitForResponse((response) => response.url().includes('/public/feedback') && response.status() === 200);
+  await page.locator('#mp-feedback-panel button:has-text("Send")').click();
+  const request = await feedbackRequest;
+  await feedbackResponse;
+  expect(JSON.parse(request.postData() || '{}').source_url).toBe(pageURL.slice(0, -fragment.length));
+  expect(JSON.stringify(await request.allHeaders())).not.toContain('private-link-token');
   await expect(page.locator('#mp-feedback-panel')).toContainText('Thanks! Sent.');
 });
 

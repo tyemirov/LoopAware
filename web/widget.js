@@ -1017,12 +1017,14 @@
           return;
         }
 
+        // The fragment can hold private application state, so the request excludes it.
+        var sourceURL = window.location.href.split("#")[0];
         var payload = JSON.stringify({
           site_id: widgetSiteId,
           contact: valid.contact,
           message: valid.message,
           sentiment: valid.sentiment,
-          source_url: window.location ? window.location.href : ""
+          source_url: sourceURL
         });
 
         var endpoint = widgetApiOrigin

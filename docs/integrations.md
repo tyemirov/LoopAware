@@ -27,6 +27,8 @@ For another deployment, use its configured origins.
 3. Open the feedback bubble and submit a valid email or phone number with a message or sentiment.
    Submissions appear under `/api/sites/:id/messages` and in the dashboard.
 
+Each submission includes the page address without its fragment.
+
 Example snippet (replace the base URL with your LoopAware deployment and the site identifier with the value returned by the API):
 
 ```html

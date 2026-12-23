@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Advance `@loopaware/react-native` to the next release version required by the gateway npm-package contract.
 
 ### Bug Fixes 🐛
+- Send the page address without its fragment in widget feedback.
 - Allow the Google Play client to publish a sealed AAB after lifecycle assembly moves it from its temporary build directory, while requiring the sealed signer and upload-key fingerprints to match the canonical Android release identity.
 - Create every local Android and iOS native build in a unique private workspace, reject unknown builder options, clean failed workspaces unless explicitly retained, and identify the validated Google Play artifact upload boundary.
 - Remove the obsolete app-owned GitHub Pages `CNAME`; the gateway is

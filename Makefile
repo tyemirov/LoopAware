@@ -464,6 +464,10 @@ first-failure-browser-check: tests-browser-install
 	node tests/first-failure/qualify.mjs node-browser-cleanup
 	node tests/first-failure/qualify.mjs playwright-first-failure
 
+.PHONY: test-widget
+test-widget:
+	LOOPAWARE_TEST_SUITE=test:widget ./tests/scripts/run-integration.sh
+
 .PHONY: test-surface-parity
 test-surface-parity:
 	LOOPAWARE_TEST_SUITE=test:surface-parity ./tests/scripts/run-integration.sh
