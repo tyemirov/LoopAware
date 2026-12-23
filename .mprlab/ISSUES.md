@@ -60,6 +60,15 @@ Pull request delivery remains separate.
   Before the change, the deployment policy suite failed at manifest admission. After it, all 32 cases, the `cmd/configaudit` Go tests, and `make config-audit` passed with FWD v9.3.52. No release, publication, or deployment ran.
   Changed files include `.mprlab/deploy/resources.yml`, `cmd/configaudit/main_test.go`, `tests/deployment/test_npm_visibility.py`, `docs/deployment.md`, `.mprlab/POLICY.REPOSITORY.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, and this tracker.
 
+- [x] [B192] (P1) Remove the TAuth service dependency from LoopAware startup.
+  LoopAware verifies TAuth session cookies locally, but three declarations made its startup depend on the TAuth service.
+  The selected manifest bound `TAUTH_BASE_URL` to the `tauth.http` capability, so an unhealthy TAuth service could block a LoopAware deployment. The server required `auth.tauth.base_url`, but no code used it. The Compose files started TAuth before LoopAware, Pingwin, and the proxy, and the integration stack waited for the TAuth health check.
+  The server config, environment examples, and manifest no longer contain the TAuth address. The server rejects `auth.tauth.base_url` as an unknown field. No Compose service depends on TAuth. The local stacks still include TAuth for sign-in. The integration stack runs no TAuth service because its tests simulate the TAuth endpoints or sign session cookies with the test key.
+  The new Compose, manifest, and server config regressions failed before the change and pass after it.
+  All 507 browser and API scenarios passed on the stack without TAuth. The affected Go tests, Go static checks, config audit, browser security audit, and integration runner checks passed.
+  FWD v9.3.41 accepted the manifest structure, and 29 of 32 deployment policy cases passed. The other three cases fail the same way on the previous commit. FWD v9.3.52 rejects the existing `publications` catalog, which this change does not modify.
+  Changed files include `.mprlab/deploy/resources.yml`, `internal/serverconfig/config.go`, `docker-compose.yml`, `docker-compose.computercat.yml`, `tests/docker-compose.yml`, `configs/config.loopaware.yml`, the LoopAware environment examples and test fixtures, `tests/configs/ghttp.env`, both `tauth_independence_test.go` files, `docs/setup.md`, `docs/development.md`, `ARCHITECTURE.md`, and this tracker. The three TAuth integration service fixtures are removed.
+
 - [x] [B191] (P2) Remove manual refresh and save controls from dashboard surfaces.
   The Feedback tab no longer has a Refresh feedback control. New feedback arrives through the feedback event stream. Feedback created while the stream was disconnected used to require that control, so the dashboard now reloads the selected site's feedback when the stream reconnects. The widget test page no longer has a Save widget settings control or a redirect to the dashboard. It saves bubble side, bottom offset, and accent color automatically after each change and shows Saving…, Saved., or Save failed. Its controls stay disabled until the current site settings load, so an early change cannot overwrite them with default values.
   New browser regressions cover live feedback without a refresh control, feedback created during a stream outage, automatic widget test saves, and the pending and failed save states. The live-persistence suite passed. The outage regression failed when the reconnection reload was removed.
@@ -4104,12 +4113,10 @@ Pull request delivery remains separate.
 
 ## Improvements
 
-- [!] [I084] (P2) {I239@https://github.com/tyemirov/TAuth} Check TAuth readiness at `/healthz` in the integration stack
-  Goal: The integration stack starts when TAuth reports readiness at its current health path.
-  TAuth I239 replaces `/health` with `/healthz` and keeps no alias. The response is HTTP 200 with the plain text body `OK`.
-  The `la-tauth` health check in `tests/docker-compose.yml` now requests `/healthz`.
-  Validation: With a TAuth image built from the I239 source, Compose reported `la-tauth` healthy. The complete integration suite was not run.
-  Blocked: The published `ghcr.io/tyemirov/tauth:latest` image does not serve `/healthz` yet. The integration stack start fails until TAuth publishes I239.
+- [x] [I084] (P2) {B192} Remove the TAuth readiness check from the integration stack
+  Goal: The integration stack starts without a TAuth health check.
+  The original request moved the `la-tauth` health check to `/healthz` and waited for TAuth I239 to publish that path.
+  Resolution: B192 removed the TAuth service and its health check from the integration stack. TAuth I239 no longer affects this repository.
 
 - [ ] [I083] (P1) Adopt versioned schema migrations for the LoopAware database.
   Goal: LoopAware changes its persistent schema only through gormigrate schema migrations. New and existing databases get the same sequence of schema migrations.

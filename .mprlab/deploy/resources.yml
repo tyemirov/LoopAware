@@ -301,9 +301,6 @@ mprlab_resources:
                           target: website
                         - input: session-secret
                           name: SESSION_SECRET
-                        - capability: tauth.http
-                          component: url
-                          name: TAUTH_BASE_URL
                         - input: tauth-tenant-jwt-signing-key-loopaware
                           name: TAUTH_JWT_SIGNING_KEY
                         - name: TAUTH_SESSION_COOKIE_NAME
