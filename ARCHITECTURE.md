@@ -29,7 +29,8 @@ The static frontend has a strict delivery contract for browser dependencies:
 
 ## Components
 
-- **Auth**: the frontend delegates browser sign-in scaffolding to `mpr-ui`, TAuth issues the session cookie, and `/api/*` validates it with TAuth's verifier.
+- **Auth**: the frontend delegates browser sign-in scaffolding to `mpr-ui`, TAuth issues the session cookie, and `/api/*` validates it locally with TAuth's verifier library and signing key.
+  LoopAware starts, deploys, and reports health without a call to the TAuth service.
 - **Dashboard**: a static HTML/JS application backed by JSON APIs and server-sent events (SSE) for live updates.
 - **Public assets**: `GET /widget.js`, `GET /subscribe.js`, and `GET /pixel.js` are served from the static frontend and
   call their public collection endpoints at runtime. The visit pixel returns a GIF.
