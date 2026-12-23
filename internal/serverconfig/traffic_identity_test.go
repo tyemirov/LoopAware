@@ -28,7 +28,7 @@ func TestTrafficIdentityRequiresExplicitPrivateIPPolicy(testingT *testing.T) {
 			config, loadErr := serverconfig.LoadWithLookup(path, func(name string) (string, bool) {
 				values := map[string]string{
 					"APP_ADDR": ":8080", "PUBLIC_BASE_URL": "https://loopaware.example", "TRUSTED_PROXY_CIDR": "192.168.96.0/20",
-					"DB_DRIVER": "sqlite", "DB_DSN": "file::memory:", "SESSION_SECRET": "test-session", "TAUTH_BASE_URL": "https://auth.example",
+					"DB_DRIVER": "sqlite", "DB_DSN": "file::memory:", "SESSION_SECRET": "test-session",
 					"TAUTH_TENANT_ID": "test", "TAUTH_JWT_SIGNING_KEY": "test-signing", "TAUTH_SESSION_COOKIE_NAME": "test-session",
 					"PINGUIN_ADDR": "localhost:50051", "PINGUIN_TENANT_API_KEY": "test-key",
 				}

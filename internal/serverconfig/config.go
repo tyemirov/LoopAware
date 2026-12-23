@@ -35,7 +35,6 @@ type Config struct {
 	DatabaseDataSourceName    string
 	AdminEmailAddresses       []string
 	SessionSecret             string
-	TauthBaseURL              string
 	TauthTenantID             string
 	TauthSigningKey           string
 	TauthSessionCookieName    string
@@ -90,7 +89,6 @@ type Auth struct {
 
 // Tauth holds TAuth verifier runtime settings.
 type Tauth struct {
-	BaseURL           string `yaml:"base_url"`
 	TenantID          string `yaml:"tenant_id"`
 	JWTSigningKey     string `yaml:"jwt_signing_key"`
 	SessionCookieName string `yaml:"session_cookie_name"`
@@ -144,7 +142,6 @@ func NewConfig(configFilePath string, document Document) (Config, error) {
 		DatabaseDataSourceName:    strings.TrimSpace(document.Database.DSN),
 		AdminEmailAddresses:       normalizeEmailAddresses(document.Admins),
 		SessionSecret:             strings.TrimSpace(document.Auth.SessionSecret),
-		TauthBaseURL:              strings.TrimSpace(document.Auth.Tauth.BaseURL),
 		TauthTenantID:             strings.TrimSpace(document.Auth.Tauth.TenantID),
 		TauthSigningKey:           strings.TrimSpace(document.Auth.Tauth.JWTSigningKey),
 		TauthSessionCookieName:    strings.TrimSpace(document.Auth.Tauth.SessionCookieName),
@@ -256,7 +253,6 @@ func missingRequiredFields(config Config, document Document) []string {
 	appendBlankField("database.driver", config.DatabaseDriverName)
 	appendBlankField("database.dsn", config.DatabaseDataSourceName)
 	appendBlankField("auth.session_secret", config.SessionSecret)
-	appendBlankField("auth.tauth.base_url", config.TauthBaseURL)
 	appendBlankField("auth.tauth.tenant_id", config.TauthTenantID)
 	appendBlankField("auth.tauth.jwt_signing_key", config.TauthSigningKey)
 	appendBlankField("auth.tauth.session_cookie_name", config.TauthSessionCookieName)
