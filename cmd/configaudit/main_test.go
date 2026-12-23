@@ -116,7 +116,6 @@ const (
 	testAuthTokenValue         = "token"
 	testSigningKeyValue        = "signing"
 	testSharedSigningKeyValue  = "shared"
-	testTauthBaseURLValue      = "http://tauth:8080"
 	testNonNumericHostPortMap  = "80a0:3000"
 )
 
@@ -137,7 +136,6 @@ func validLoopAwareRuntimeConfigYAML() string {
 		"auth:",
 		"  session_secret: \"${SESSION_SECRET}\"",
 		"  tauth:",
-		"    base_url: \"${TAUTH_BASE_URL}\"",
 		"    tenant_id: \"${TAUTH_TENANT_ID}\"",
 		"    jwt_signing_key: \"${TAUTH_JWT_SIGNING_KEY}\"",
 		"    session_cookie_name: \"${TAUTH_SESSION_COOKIE_NAME}\"",
@@ -173,7 +171,6 @@ func loopAwareRuntimeEnvironmentLines() []string {
 		"DB_DRIVER=sqlite",
 		"DB_DSN=file:/app/data/loopaware.sqlite?_foreign_keys=on",
 		"SESSION_SECRET=" + testSessionSecretValue,
-		"TAUTH_BASE_URL=" + testTauthBaseURLValue,
 		"TAUTH_TENANT_ID=" + testTenantValue,
 		"TAUTH_JWT_SIGNING_KEY=" + testSigningKeyValue,
 		"TAUTH_SESSION_COOKIE_NAME=" + testCookieNameValue,
@@ -306,7 +303,7 @@ func TestRunAuditReportsErrorsForMissingEnvironment(testingT *testing.T) {
 	loopAwareEnvPath := filepath.Join(tempDirectory, testLoopAwareEnvFile)
 	loopAwareEnvironmentLines := loopAwareRuntimeEnvironmentLines()
 	loopAwareEnvironmentLines[3] = "SESSION_SECRET="
-	loopAwareEnvironmentLines[10] = "PINGUIN_ADDR=pinguin:50051"
+	loopAwareEnvironmentLines[9] = "PINGUIN_ADDR=pinguin:50051"
 	loopAwareEnvironmentLines = append(loopAwareEnvironmentLines, "PINGUIN_ADDR=duplicate", "")
 	loopAwareEnv := strings.Join(loopAwareEnvironmentLines, "\n")
 	require.NoError(testingT, os.WriteFile(loopAwareEnvPath, []byte(loopAwareEnv), 0o600))
@@ -414,10 +411,10 @@ func TestRunAuditAllowsCrossServiceOperatorValueDrift(testingT *testing.T) {
 
 	loopAwareEnvPath := filepath.Join(tempDirectory, testLoopAwareEnvFile)
 	loopAwareEnvironmentLines := loopAwareRuntimeEnvironmentLines()
-	loopAwareEnvironmentLines[5] = "TAUTH_TENANT_ID=loopaware"
-	loopAwareEnvironmentLines[6] = "TAUTH_JWT_SIGNING_KEY=loopaware-owned-signing-key"
-	loopAwareEnvironmentLines[7] = "TAUTH_SESSION_COOKIE_NAME=loopaware-owned-session"
-	loopAwareEnvironmentLines[11] = "PINGUIN_TENANT_API_KEY=loopaware-owned-pinguin-token"
+	loopAwareEnvironmentLines[4] = "TAUTH_TENANT_ID=loopaware"
+	loopAwareEnvironmentLines[5] = "TAUTH_JWT_SIGNING_KEY=loopaware-owned-signing-key"
+	loopAwareEnvironmentLines[6] = "TAUTH_SESSION_COOKIE_NAME=loopaware-owned-session"
+	loopAwareEnvironmentLines[10] = "PINGUIN_TENANT_API_KEY=loopaware-owned-pinguin-token"
 	loopAwareEnv := strings.Join(append(loopAwareEnvironmentLines, ""), "\n")
 	require.NoError(testingT, os.WriteFile(loopAwareEnvPath, []byte(loopAwareEnv), 0o600))
 
