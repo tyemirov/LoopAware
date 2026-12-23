@@ -26,7 +26,7 @@ func TestSelectedApplicationManifestUsesVersionlessContract(testingT *testing.T)
 		manifestKeys = append(manifestKeys, manifestKey)
 	}
 	slices.Sort(manifestKeys)
-	require.Equal(testingT, []string{"artifacts", "environment", "lifecycle", "owner", "publications", "release", "targets"}, manifestKeys)
+	require.Equal(testingT, []string{"artifacts", "environment", "lifecycle", "owner", "release", "resources", "targets"}, manifestKeys)
 	require.NotContains(testingT, string(manifestDocument), "schema_version:")
 	require.Equal(testingT, ".mprlab/deploy/.env", manifest["environment"].(map[string]any)["source"])
 	expectedInputs := map[string]any{}
@@ -60,6 +60,36 @@ func TestSelectedApplicationManifestUsesVersionlessContract(testingT *testing.T)
 	require.Equal(testingT, "mobile", mobileArtifact["id"])
 	require.NotContains(testingT, mobileArtifact, "publish")
 
+	resources := manifest["resources"].(map[string]any)
+	repositories := resources["ghcr"].(map[string]any)["repositories"].([]any)
+	require.Equal(testingT, []any{map[string]any{
+		"id": "backend-image", "existing": map[string]any{"repository": "ghcr.io/tyemirov/loopaware"},
+	}}, repositories)
+	projects := targets["docker_compose"].(map[string]any)["projects"].([]any)
+	require.Len(testingT, projects, 1)
+	services := projects[0].(map[string]any)["services"].([]any)
+	require.Len(testingT, services, 1)
+	require.Equal(testingT, map[string]any{
+		"artifact": "backend-image", "binding": "backend-image", "registry": "backend-image",
+	}, services[0].(map[string]any)["image"])
+	sites := targets["github_pages"].(map[string]any)["sites"].([]any)
+	require.Equal(testingT, []any{map[string]any{
+		"id":  "website",
+		"url": "https://loopaware.mprlab.com/",
+		"snapshot": map[string]any{
+			"artifact": "website", "binding": "website", "branch": "gh-pages", "domain": "loopaware.mprlab.com",
+			"marker": map[string]any{"path": "/.mprlab-release.json"}, "repository": "tyemirov/loopaware",
+		},
+	}}, sites)
+	for provider, delivery := range map[string]struct{ collection, id string }{
+		"app_store_connect": {"ios", "mobile-ios"},
+		"google_play":       {"applications", "mobile-android"},
+		"npm":               {"packages", "react-native-client"},
+	} {
+		entries := targets[provider].(map[string]any)[delivery.collection].([]any)
+		require.Len(testingT, entries, 1, provider)
+		require.Equal(testingT, delivery.id, entries[0].(map[string]any)["id"], provider)
+	}
 }
 
 const (

@@ -6,7 +6,8 @@ Apply this section when the task changes or validates a selected application man
 
 - Keep the selected application manifest versionless.
 - Keep `owner`, `release`, and `lifecycle` as the required baseline fields.
-- Use the fixed `artifacts`, `publications`, and `targets` catalogs.
+- Use the three catalogs `resources`, `artifacts`, and `targets`.
+- Reject authored `publications` and `publication` references.
 - Use explicit identity lists and ordered command lists.
 - Declare CI and execution policy in the selected manifest's `lifecycle` field.
 - Apply the current iOS baseline below and validate the selected manifest against the installed Gateway schema.

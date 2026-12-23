@@ -237,7 +237,7 @@ def test_lifecycle_make_environment(
     assert not extra_read.exists(), "The lifecycle wrapper sourced an unselected environment file"
     if scenario == "missing-selected-file":
         assert result.returncode != 0
-        assert manifest["environment"]["source"] in result.stderr
+        assert "/mprlab_resources/environment/source: requires a readable dotenv file" in result.stderr
         assert not receipt.exists()
     else:
         assert result.returncode == 0, result.stdout + result.stderr
@@ -383,7 +383,7 @@ def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) ->
     action_module = gateway.action_module
     executable = gateway.executable
     manifest = action_module._contract.mprlab_captured_manifest(json.dumps(capture))["mprlab_resources"]
-    publication = next(entry for entry in manifest["publications"]["npm"]["packages"] if entry["id"] == RESOURCE)
+    publication = next(entry for entry in manifest["targets"]["npm"]["packages"] if entry["id"] == RESOURCE)
     artifact = next(entry for entry in manifest["artifacts"]["npm_packages"] if entry["id"] == publication["artifact"])
 
     def run(*, ready_after: float = 78, error: str = "E404", operation: str = VERIFY_OPERATION,

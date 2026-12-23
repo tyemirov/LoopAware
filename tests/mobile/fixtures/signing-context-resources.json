@@ -334,7 +334,7 @@
         }
       ]
     },
-    "publications": {
+    "targets": {
       "app_store_connect": {
         "ios": [
           {
@@ -362,7 +362,6 @@
           }
         ]
       }
-    },
-    "targets": {}
+    }
   }
 }

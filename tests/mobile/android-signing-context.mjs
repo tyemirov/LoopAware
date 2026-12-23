@@ -8,12 +8,16 @@ const root = resolve(import.meta.dirname, '../..');
 const gateway = process.env.FWD_EXECUTABLE || 'fwd';
 /** @param {string} path @param {string} body */
 function write(path, body) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, body); }
-if (process.argv[2] === '--write-installation-fixture') {
-  const application = process.argv[3];
-  assert.ok(application, 'Select an installation fixture directory.');
+/** @param {string} application */
+function writeInstallationFixture(application) {
   const selected = originalManifest.mprlab_resources;
   write(join(application, '.mprlab/deploy/resources.yml'), JSON.stringify(originalManifest));
   write(join(application, selected.environment.source), selected.environment.private_inputs.map(input => `${input.variable}=synthetic-runtime-installation-input`).join('\n') + '\n');
+}
+if (process.argv[2] === '--write-installation-fixture') {
+  const application = process.argv[3];
+  assert.ok(application, 'Select an installation fixture directory.');
+  writeInstallationFixture(application);
   process.exit(0);
 }
 const generated = readFileSync(join(root, 'mobile/prepared/android/app/build.gradle'), 'utf8');
@@ -29,6 +33,13 @@ function git(args, cwd, env) {
   return result.stdout.trim();
 }
 try {
+  const installation = join(fixture, 'installation');
+  writeInstallationFixture(installation);
+  const admission = spawnSync(gateway, ['bootstrap-run', '--repo-root', installation, '--operation', 'app-release', '--', process.execPath, '-e', ''],
+    { env: { HOME: process.env.HOME, PATH: process.env.PATH, CI: '1' }, input: '', encoding: 'utf8', timeout: 30_000 });
+  assert.ifError(admission.error);
+  assert.equal(admission.status, 0, admission.stdout + admission.stderr);
+  console.log('The selected Gateway runtime accepts the installation fixture manifest.');
   for (const kind of ['relative', 'absolute']) {
     const owner = join(fixture, kind), app = join(owner, 'application'), operator = join(owner, 'operator');
     const tools = join(owner, 'tools'); mkdirSync(tools, { recursive: true });
@@ -40,7 +51,7 @@ try {
     selected.lifecycle.operations.push({ name: 'app_lifecycle.repository_read', polling: { initial: '1ms', maximum: '2ms', increment: '0s', multiplier: 2, attempt_limit: 3 } });
     selected.artifacts.mobile[0].build = { android: 'mobile/scripts/build-store-artifact.mjs' };
     delete selected.artifacts.mobile[0].ios;
-    selected.publications = {};
+    selected.targets = {};
     const names = selected.environment.private_inputs.map(input => input.variable);
     const env = { HOME: process.env.HOME, PATH: `${tools}:${process.env.PATH}`, CI: '1', GIT_SSH_COMMAND: '/usr/bin/false', JAVA_HOME: process.env.JAVA_HOME };
     const keystore = join(app, 'configs/signing/upload.jks');

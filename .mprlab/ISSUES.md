@@ -38,6 +38,22 @@ Pull request delivery remains separate.
 
 ## BugFixes
 
+- [x] [B194] (P1) {B193} Update the mobile signing fixture to the current FWD manifest structure.
+  `tests/mobile/fixtures/signing-context-resources.json` declared the obsolete `publications` catalog, and `tests/mobile/android-signing-context.mjs` set `selected.publications`. FWD v9.3.52 rejected both with `manifest structure contract: /mprlab_resources/publications: unknown field`. The hosted mobile job uses this fixture to install FWD, so it could not install a release that accepts the application manifest.
+  The fixture now declares its store deliveries under `targets`. The FWD v9.3.52 offline converter reported equivalence for all 183 field comparisons and produced the same targets.
+  The signing context test now also checks that the selected FWD runtime accepts the unmodified installation fixture.
+  The signing context test failed at manifest admission before the change. The Android signing, iOS adapter, hosted FWD setup, and hosted bundletool setup checks passed after it with FWD v9.3.52. The hosted mobile job did not run.
+  The repository Actions variable `FWD_VERSION` was set to v9.3.52 on December 23, 2026. `.mprlab/MOBILE-CI.md` specifies the minimum release.
+  Changed files include `tests/mobile/fixtures/signing-context-resources.json`, `tests/mobile/android-signing-context.mjs`, `.mprlab/MOBILE-CI.md`, and this tracker.
+
+- [x] [B193] (P1) Make the deployment manifest valid for the current FWD structure.
+  FWD v9.3.52 rejected `.mprlab/deploy/resources.yml` because it used the `publications` catalog, `publication` references, and a Pages site without a `snapshot`. `make deploy` stopped at manifest admission.
+  The manifest now uses the `resources`, `artifacts`, and `targets` catalogs. The FWD v9.3.52 offline converter produced it and reported equivalence for every compared field. Delivery bindings, provider destinations, state keys, and execution policy are unchanged. This change does not modify the service environment.
+  The three `missing-selected-file` cases expected the environment file path in the diagnostic. FWD reports the manifest location instead, so the cases now require `/mprlab_resources/environment/source: requires a readable dotenv file`.
+  The manifest contract test now covers the three catalogs, the image and Pages bindings, and the store and npm targets.
+  Before the change, the deployment policy suite failed at manifest admission. After it, all 32 cases, the `cmd/configaudit` Go tests, and `make config-audit` passed with FWD v9.3.52. No release, publication, or deployment ran.
+  Changed files include `.mprlab/deploy/resources.yml`, `cmd/configaudit/main_test.go`, `tests/deployment/test_npm_visibility.py`, `docs/deployment.md`, `.mprlab/POLICY.REPOSITORY.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, and this tracker.
+
 - [x] [B191] (P2) Remove manual refresh and save controls from dashboard surfaces.
   The Feedback tab no longer has a Refresh feedback control. New feedback arrives through the feedback event stream. Feedback created while the stream was disconnected used to require that control, so the dashboard now reloads the selected site's feedback when the stream reconnects. The widget test page no longer has a Save widget settings control or a redirect to the dashboard. It saves bubble side, bottom offset, and accent color automatically after each change and shows Saving…, Saved., or Save failed. Its controls stay disabled until the current site settings load, so an early change cannot overwrite them with default values.
   New browser regressions cover live feedback without a refresh control, feedback created during a stream outage, automatic widget test saves, and the pending and failed save states. The live-persistence suite passed. The outage regression failed when the reconnection reload was removed.
