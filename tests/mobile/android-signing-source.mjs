@@ -75,7 +75,7 @@ process.exit(29);
         /** @type {NodeJS.ProcessEnv} */
         const captured = { ...signing };
         const environment = { ...selected.environment, JAVA_HOME: javaHome, ANDROID_STUDIO_JAVA_HOME: javaHome, MPRLAB_APP_ROOT: checkout, MPRLAB_ARTIFACT_VERSION: '1.2.3',
-            MPRLAB_GATEWAY_EXECUTABLE: process.execPath, GH_TOKEN: 'fixture-token', GITHUB_TOKEN: 'fixture-token', NPM_API_KEY: 'fixture-token' };
+            FWD_EXECUTABLE: process.execPath, GH_TOKEN: 'fixture-token', GITHUB_TOKEN: 'fixture-token', NPM_API_KEY: 'fixture-token' };
         if (scenario === 'conflicting ambient file') Object.assign(environment, { LOOPAWARE_ANDROID_KEYSTORE: '/ambient-wrong-keystore', LOOPAWARE_ANDROID_STORE_PASSWORD: 'wrong', LOOPAWARE_ANDROID_KEY_ALIAS: 'wrong', LOOPAWARE_ANDROID_KEY_PASSWORD: 'wrong' });
         if (scenario === 'absolute file') captured.LOOPAWARE_ANDROID_KEYSTORE = keystore;
         if (scenario === 'absent root') delete environment.MPRLAB_APP_ROOT;

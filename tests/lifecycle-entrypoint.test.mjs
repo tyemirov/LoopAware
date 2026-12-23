@@ -41,21 +41,21 @@ func main() {
 `);
     const environment = { ...process.env, CI: '0', FIXTURE_EXIT: '0', FIXTURE_RECEIPT: receipt, FIXTURE_ENV_KEYS: [...callerInputs, ...Object.keys(fileInputs), 'CI', 'APP_SENTINEL'].join(','), APP_SENTINEL: 'fixture-inherited', PATH: bin + path.delimiter + process.env.PATH };
     delete environment.NODE_TEST_CONTEXT;
-    delete environment.MPRLAB_GATEWAY_EXECUTABLE;
+    delete environment.FWD_EXECUTABLE;
     for (const key of [...callerInputs, ...Object.keys(fileInputs)]) environment[key] = 'fixture-caller';
     assert.equal(run(temporary, 'go', ['build', '-o', executable, source], { ...environment, CI: '1' }).status, 0);
-    await symlink(executable, path.join(bin, 'mprlab-gateway'));
+    await symlink(executable, path.join(bin, 'fwd'));
     assert.equal(run(application, 'git', ['init', '--quiet'], environment).status, 0);
     const extraRead = path.join(temporary, 'other-file-was-sourced');
     await writeFile(path.join(application, 'configs/.env.loopaware'), Object.entries(fileInputs).map(([key, value]) => `${key}=${value}`).join('\n') + `\nprintf unexpected > '${extraRead}'\n`);
-    assert.equal(await stat(path.join(temporary, 'mprlab-gateway')).then(() => true, error => { assert.equal(error.code, 'ENOENT'); return false; }), false);
+    assert.equal(await stat(path.join(temporary, 'fwd')).then(() => true, error => { assert.equal(error.code, 'ENOENT'); return false; }), false);
 
     for (const phase of phases) {
       for (const selection of ['default', 'explicit']) {
         await context.test(`${phase} uses the ${selection} installed executable and caller environment`, async () => {
           await rm(receipt, { force: true });
           const selected = { ...environment };
-          if (selection === 'explicit') selected.MPRLAB_GATEWAY_EXECUTABLE = executable;
+          if (selection === 'explicit') selected.FWD_EXECUTABLE = executable;
           const result = run(application, 'make', [phase], selected);
           assert.equal(result.status, 0, result.stdout + result.stderr);
           const observed = JSON.parse(await readFile(receipt, 'utf8'));
@@ -76,7 +76,7 @@ func main() {
     await context.test('a missing explicit executable fails without another selection', async () => {
       await rm(receipt, { force: true });
       const missing = path.join(bin, 'missing Gateway');
-      const result = run(application, 'make', ['release'], { ...environment, MPRLAB_GATEWAY_EXECUTABLE: missing });
+      const result = run(application, 'make', ['release'], { ...environment, FWD_EXECUTABLE: missing });
       assert.notEqual(result.status, 0);
       assert.ok((result.stdout + result.stderr).includes(missing));
       assert.equal(await stat(receipt).then(() => true, () => false), false);

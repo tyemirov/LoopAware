@@ -309,7 +309,7 @@ def test_later_must_not_run():
   const environment = {
     PATH: process.env.PATH, HOME: process.env.HOME, CI: '1',
     TMPDIR: owner, UV_OFFLINE: 'true', UV_NO_CONFIG: 'true', PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1',
-    MPRLAB_GATEWAY_EXECUTABLE: '',
+    FWD_EXECUTABLE: '',
   };
   const result = await invoke(['--no-print-directory', '-f', join(root, 'Makefile'), 'test'], root, 'make', environment);
   process.stdout.write(result.output);

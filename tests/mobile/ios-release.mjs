@@ -26,7 +26,7 @@ try {
   `);
   const output = join(root, 'ios.ipa');
   const args = ['--mobile-dir', source, '--output', output, '--manifest', join(root, 'ios.json'), '--release-timestamp', '2026-09-10T09:12:53Z'];
-  const env = { ...fixture.environment, MPRLAB_APP_ROOT: root, MPRLAB_GATEWAY_EXECUTABLE: process.execPath, MPRLAB_ARTIFACT_VERSION: '1.2.0' };
+  const env = { ...fixture.environment, MPRLAB_APP_ROOT: root, FWD_EXECUTABLE: process.execPath, MPRLAB_ARTIFACT_VERSION: '1.2.0' };
   const result = spawnSync(process.execPath, [adapter, ...args], { env, encoding: 'utf8' });
   assert.equal(result.status, 17, result.stderr);
   assert.match(result.stderr, /native build diagnostic/);
