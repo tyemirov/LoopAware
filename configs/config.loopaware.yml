@@ -17,7 +17,6 @@ database:
 auth:
   session_secret: "${SESSION_SECRET}"
   tauth:
-    base_url: "${TAUTH_BASE_URL}"
     tenant_id: "${TAUTH_TENANT_ID}"
     jwt_signing_key: "${TAUTH_JWT_SIGNING_KEY}"
     session_cookie_name: "${TAUTH_SESSION_COOKIE_NAME}"
