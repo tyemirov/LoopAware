@@ -13,7 +13,7 @@ The pinned artifact comes from the [official Google release](https://github.com/
 The SDK checks Node, npm, Java, and bundletool before the controlled Gradle boundary.
 This signing fixture stops before bundle compilation and does not require Android SDK build tools.
 Set the Actions variable `FWD_VERSION` to the exact published `fwd` release tag. The job verifies the GitHub asset digest before extraction and installs the `linux-amd64` package before `make ci-mobile`.
-Select v9.3.42 or later. Earlier releases reject the application manifest and the signing fixture manifest.
+Select a release later than v9.3.55. Earlier releases reject the application manifest and the signing fixture manifest.
 The installer uses the synthetic signing fixture manifest and synthetic inputs.
 The application deployment manifest and private inputs stay unchanged.
 

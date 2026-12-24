@@ -23,23 +23,20 @@ npm can accept an archive with HTTP 202 before its version becomes available to 
 During this interval, the version read can return `E404`.
 
 LoopAware declares a separate policy for `app_publish.npm.version_verify` in `.mprlab/deploy/resources.yml`.
-Its finite `attempt_limit: 1443` covers the four-hour publication time limit with the declared intervals.
+Its finite `attempt_limit: 1443` permits about four hours of observation with the declared intervals.
 Gateway rejects `attempt_limit: 0` at the lifecycle manifest boundary.
 
-Gateway continues until the version becomes available or the remaining four-hour publication time limit ends.
-A shorter parent time limit stops the read operation earlier.
+Gateway continues until the version becomes available or the attempt limit ends.
 The intervals remain 2, 5, and then 10 seconds between attempts.
 Terminal errors, including `E401` and `E403`, stop the operation immediately.
 
-With immediate responses, attempt 1442 occurs at 14,397 seconds and attempt 1443 would occur at 14,407 seconds.
-The four-hour time limit stops observation before attempt 1443.
-Slower responses can cause the time limit to stop observation earlier.
+With immediate responses, the last attempt occurs at 14,407 seconds.
+Slower responses extend the observation.
 
 ## npm Archive Visibility
 
 The `app_publish.npm.archive_read` operation checks the exact package archive after the version and tag checks.
-It uses the version-check intervals and `attempt_limit: 1443` within the unchanged four-hour publication time limit.
-A shorter parent time limit still stops the operation earlier.
+It uses the version-check intervals and `attempt_limit: 1443`.
 Terminal authentication and permission errors stop immediately.
 Gateway retries `ETARGET` for this archive read. The initial version read and upload have their own attempt limits.
 
@@ -47,4 +44,4 @@ Gateway retries `ETARGET` for this archive read. The initial version read and up
 
 Run `make deployment-npm-visibility-check` with `uv` and the installed Gateway release selected by [Mobile CI](../.mprlab/MOBILE-CI.md).
 The suite runs the installed release plan on a synthetic checkout with a local Git origin. It verifies manifest admission and the selected environment file.
-The npm cases use the installed retry policy with simulated time and registry responses. They cover delayed reads, deadlines, terminal errors, and operation-specific limits.
+The npm cases use the installed retry policy with simulated time and registry responses. They cover delayed reads, attempt limits, terminal errors, and operation-specific limits.

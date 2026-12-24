@@ -14,11 +14,7 @@
       },
       "defaults": {
         "timeouts": {
-          "completion": "2m",
-          "readiness": "30s",
-          "request": "15s",
-          "shutdown": "5s",
-          "startup": "30s"
+          "request": "15s"
         }
       },
       "observations": {
@@ -46,9 +42,6 @@
             "initial": "2s",
             "maximum": "10s",
             "multiplier": 2
-          },
-          "timeouts": {
-            "completion": "20m"
           }
         },
         {
@@ -59,9 +52,6 @@
             "initial": "2s",
             "maximum": "10s",
             "multiplier": 2
-          },
-          "timeouts": {
-            "completion": "2m"
           }
         },
         {
@@ -72,9 +62,6 @@
             "initial": "2s",
             "maximum": "10s",
             "multiplier": 2
-          },
-          "timeouts": {
-            "completion": "2m"
           }
         },
         {
@@ -85,9 +72,6 @@
             "initial": "2s",
             "maximum": "10s",
             "multiplier": 2
-          },
-          "timeouts": {
-            "completion": "2m"
           }
         },
         {
@@ -98,9 +82,6 @@
             "initial": "2s",
             "maximum": "10s",
             "multiplier": 2
-          },
-          "timeouts": {
-            "completion": "4h"
           }
         },
         {
@@ -111,9 +92,6 @@
             "initial": "2s",
             "maximum": "10s",
             "multiplier": 2
-          },
-          "timeouts": {
-            "completion": "30m"
           }
         },
         {
@@ -167,10 +145,7 @@
           }
         },
         {
-          "name": "ci",
-          "timeouts": {
-            "completion": "30m"
-          }
+          "name": "ci"
         },
         {
           "name": "deployment.http-health",
