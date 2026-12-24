@@ -434,3 +434,122 @@ for (const trafficProfile of ['detailed', 'aggregate']) {
     await expect(page.locator('#traffic-interval-7days')).toBeChecked();
   });
 }
+
+/** Creates two owned sites, then opens the owner's all-sites report. */
+async function openOwnerReport(page) {
+  const owner = buildAdminUser(config, { email: buildUniqueEmail('report-drilldown') });
+  const cookie = buildSessionCookie(config, owner);
+  const first = await createTestSite(config, cookie, {
+    name: buildUniqueName('Drilldown first'), allowedOrigin: buildUniqueOrigin('drilldown-first'), ownerEmail: owner.email,
+  });
+  const second = await createTestSite(config, cookie, {
+    name: buildUniqueName('Drilldown second'), allowedOrigin: buildUniqueOrigin('drilldown-second'), ownerEmail: owner.email,
+  });
+  await openDashboard(page, config, owner);
+  return { owner, cookie, first, second, statistics: page.getByRole('button', { name: 'Statistics', exact: true }) };
+}
+
+for (const [label, interval] of [['1 day', '1day'], ['7 days', '7days'], ['30 days', '30days']]) {
+  test(`a report site row opens the site Traffic tab with the ${label} range`, async ({ page }) => {
+    const { first, second, statistics } = await openOwnerReport(page);
+    await selectSite(page, first.id);
+    await statistics.click();
+    await page.locator('#all-sites-traffic-days').getByText(label, { exact: true }).click();
+    for (const site of [second, first]) {
+      const stats = page.waitForRequest(request => request.url().includes(`/api/sites/${site.id}/visits/stats?interval=${interval}`));
+      await page.getByRole('button', { name: site.name, exact: true }).click();
+      await stats;
+      await expect(page.locator('#site-dashboard-view')).toBeVisible();
+      await expect(page.locator(`#sites-list [data-site-id="${site.id}"]`)).toHaveClass(/active/);
+      await expect(page.locator('#dashboard-section-tab-traffic')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#dashboard-section-tab-traffic')).toBeFocused();
+      await expect(page.locator(`#traffic-interval-${interval}`)).toBeChecked();
+      await page.locator('#dashboard-section-tab-feedback').click();
+      await statistics.click();
+    }
+    // The selected site opens on Traffic again after another tab was chosen.
+    await page.getByRole('button', { name: first.name, exact: true }).click();
+    await expect(page.locator('#dashboard-section-tab-traffic')).toHaveAttribute('aria-selected', 'true');
+  });
+}
+
+test('a report site row opens a site that the site search hides', async ({ page }) => {
+  const { first, second, statistics } = await openOwnerReport(page);
+  await page.locator('#site-search-toggle-button').click();
+  await page.locator('#site-search-input').fill(first.name);
+  await expect(page.locator(`#sites-list [data-site-id="${second.id}"]`)).toHaveCount(0);
+  await statistics.click();
+  await page.getByRole('button', { name: second.name, exact: true }).click();
+  await expect(page.locator(`#sites-list [data-site-id="${second.id}"]`)).toHaveClass(/active/);
+  await expect(page.locator('#site-search-input')).toHaveValue('');
+});
+
+test('a report site row keeps the report open until its schedule edit saves', async ({ page }) => {
+  const { owner, cookie, second, statistics } = await openOwnerReport(page);
+  await savePortfolioTrafficReportSchedule(config, cookie, {
+    enabled: true, frequency: 'daily', recipient_email: owner.email,
+    timezone: 'UTC', send_hour: 7, send_minute: 15, weekday: 1, month_day: 1,
+  });
+  await statistics.click();
+  const sendTime = page.locator('#all-sites-traffic-report-send-time');
+  await expect(sendTime).toHaveValue('07:15');
+  await page.route('**/api/reports/traffic/portfolio/schedule*', route => route.fulfill({
+    status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'save_failed' }),
+  }), { times: 1 });
+  await sendTime.fill('13:25');
+  const row = page.getByRole('button', { name: second.name, exact: true });
+  await row.click();
+  await expect(page.locator('#all-sites-traffic-report-status')).toHaveText('Failed to save site.');
+  await expect(page.locator('#all-sites-traffic-view')).toBeVisible();
+  await row.click();
+  await expect(page.locator('#site-dashboard-view')).toBeVisible();
+  expect((await fetchPortfolioTrafficReportSchedule(config, cookie)).send_hour).toBe(13);
+});
+
+test('top pages link to the pages at the site origin', async ({ page }) => {
+  const cookie = buildSessionCookie(config, admin);
+  const primary = buildUniqueOrigin('page-links');
+  const site = await createTestSite(config, cookie, {
+    name: buildUniqueName('Page links'), allowedOrigin: `${primary}/ https://secondary.example`, ownerEmail: config.adminEmail,
+  });
+  const paths = ['/', '/pricing', '/docs/what is new?#1', '//other.example/page'];
+  await page.route(`**/api/sites/${site.id}/visits/stats?**`, route => route.fulfill({ json: {
+    site_id: site.id, interval: 'all', visit_count: 4, unique_visitor_count: 4, recent_visits: [],
+    top_pages: paths.map(path => ({ path, visit_count: 1, unique_visitor_count: 1 })),
+  } }));
+  await page.context().route(`${primary}/**`, route => route.fulfill({ contentType: 'text/html', body: 'Opened page' }));
+  await openDashboard(page, config, admin);
+  await selectSite(page, site.id);
+  const links = page.locator('#top-pages-chart').getByRole('link');
+  await expect(links).toHaveText(paths);
+  expect(await links.evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual([
+    `${primary}/`, `${primary}/pricing`, `${primary}/docs/what%20is%20new%3F%231`, `${primary}//other.example/page`,
+  ]);
+  const opened = page.context().waitForEvent('page');
+  await page.getByRole('link', { name: '/pricing', exact: true }).click();
+  const popup = await opened;
+  await expect(popup).toHaveURL(`${primary}/pricing`);
+  await expect(page.locator('#site-dashboard-view')).toBeVisible();
+});
+
+test('top pages stay plain text for a site without a website origin', async ({ page }) => {
+  const cookie = buildSessionCookie(config, admin);
+  const site = await createTestSite(config, cookie, {
+    name: buildUniqueName('Plain pages'), allowedOrigin: buildUniqueOrigin('plain-pages'), ownerEmail: config.adminEmail,
+  });
+  await page.route('**/api/sites', async route => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    await route.fulfill({ response, json: {
+      ...payload, sites: payload.sites.map(item => item.id === site.id ? { ...item, allowed_origin: 'app://loopaware' } : item),
+    } });
+  });
+  await page.route(`**/api/sites/${site.id}/visits/stats?**`, route => route.fulfill({ json: {
+    site_id: site.id, interval: 'all', visit_count: 1, unique_visitor_count: 1, recent_visits: [],
+    top_pages: [{ path: '/pricing', visit_count: 1, unique_visitor_count: 1 }],
+  } }));
+  await openDashboard(page, config, admin);
+  await selectSite(page, site.id);
+  await expect(page.locator('#top-pages-chart .path-row__label')).toHaveText('/pricing');
+  await expect(page.locator('#top-pages-chart').getByRole('link')).toHaveCount(0);
+});

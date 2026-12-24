@@ -2107,6 +2107,7 @@
         var trafficIntervalOneDayValue = '1day';
         var trafficIntervalSevenDaysValue = '7days';
         var trafficIntervalThirtyDaysValue = '30days';
+        var reportTrafficIntervals = { 1: trafficIntervalOneDayValue, 7: trafficIntervalSevenDaysValue, 30: trafficIntervalThirtyDaysValue };
         var trafficIntervalValues = [trafficIntervalOneDayValue, trafficIntervalSevenDaysValue, trafficIntervalThirtyDaysValue, trafficIntervalAllValue];
         var reportSiteAscending = 'ascending';
         var reportSiteDescending = 'descending';
@@ -6077,6 +6078,14 @@
           return icon;
         }
 
+        function sitePageURL(site, path) {
+          var origin = splitAllowedOrigins(site.allowed_origin).map(function(allowedOrigin) {
+            return /^https?:\/\/[^/?#]+/i.exec(allowedOrigin);
+          }).find(Boolean);
+          // Recorded paths are decoded, so "?" and "#" belong to the path.
+          return origin ? origin[0] + path.split('/').map(encodeURIComponent).join('/') : '';
+        }
+
         function renderTopPages(pages) {
           if (!topPagesChart) {
             return;
@@ -6095,6 +6104,7 @@
             renderChartMessage(topPagesChart, topPagesPlaceholder);
             return;
           }
+          var selectedSite = resolveSelectedSite();
           items.slice(0, 8).forEach(function(entry, index) {
             var count = Number(entry && entry.visit_count);
             if (!Number.isFinite(count) || count < 0) {
@@ -6111,7 +6121,13 @@
             var rankElement = document.createElement('span');
             rankElement.className = 'path-row__rank small text-muted';
             rankElement.textContent = (index + 1).toString();
-            var labelElement = document.createElement('div');
+            var pageURL = sitePageURL(selectedSite, path);
+            var labelElement = document.createElement(pageURL ? 'a' : 'div');
+            if (pageURL) {
+              labelElement.href = pageURL;
+              labelElement.target = '_blank';
+              labelElement.rel = 'noopener noreferrer';
+            }
             labelElement.className = 'path-row__label small';
             labelElement.textContent = path;
             labelElement.title = path;
@@ -7424,7 +7440,15 @@
           items.forEach(function(site) {
             var row = document.createElement('tr');
             var nameCell = document.createElement('td');
-            nameCell.textContent = site.site_name || site.site_id || '';
+            var openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'btn btn-link p-0 text-start text-break';
+            openButton.textContent = site.site_name || site.site_id || '';
+            openButton.title = 'Open site traffic';
+            openButton.addEventListener('click', function() {
+              openReportSite(site.site_id, state.portfolioTrafficReport.days);
+            });
+            nameCell.appendChild(openButton);
             var visitCell = document.createElement('td');
             visitCell.className = 'text-end';
             visitCell.textContent = String(Number(site.visit_count) || 0);
@@ -7477,6 +7501,31 @@
             setDashboardView(dashboardViewSite);
             loadVisitStats();
             loadTrafficReportSchedule();
+          });
+        }
+
+        function openReportSite(siteId, days) {
+          if (!state.sites.some(function(site) { return site.id === siteId; })) {
+            showAllSitesTrafficStatus('Site access is no longer available.');
+            return;
+          }
+          flushAllSitesTrafficReportAutosave().then(function() {
+            cancelAutoSave();
+            clearValidationFeedback();
+            state.trafficInterval = reportTrafficIntervals[days];
+            selectDashboardSite(siteId);
+            state.selectedSentryIssueId = '';
+            setDashboardView(dashboardViewSite);
+            setDashboardSection(dashboardSectionDefaultKey);
+            if (getFilteredSites().some(function(site) { return site.id === siteId; })) {
+              renderSites({ revealSelection: true });
+            } else {
+              hideSiteSearch();
+            }
+            dashboardSectionTabTraffic.focus();
+          }, function() {
+            // The report stays open and shows the failed schedule write.
+            return null;
           });
         }
 
