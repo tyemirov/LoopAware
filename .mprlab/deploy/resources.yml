@@ -86,11 +86,7 @@ mprlab_resources:
             enabled: false
         defaults:
             timeouts:
-                completion: 2m
-                readiness: 30s
                 request: 15s
-                shutdown: 5s
-                startup: 30s
         observations:
             http:
                 - expected_status: 200
@@ -109,8 +105,6 @@ mprlab_resources:
                 initial: 2s
                 maximum: 10s
                 multiplier: 2
-              timeouts:
-                completion: 5h30m
             - name: app-plan-deploy
               polling:
                 attempt_limit: 4
@@ -118,8 +112,6 @@ mprlab_resources:
                 initial: 2s
                 maximum: 10s
                 multiplier: 2
-              timeouts:
-                completion: 2m
             - name: app-plan-publish
               polling:
                 attempt_limit: 4
@@ -127,8 +119,6 @@ mprlab_resources:
                 initial: 2s
                 maximum: 10s
                 multiplier: 2
-              timeouts:
-                completion: 2m
             - name: app-plan-release
               polling:
                 attempt_limit: 4
@@ -136,8 +126,6 @@ mprlab_resources:
                 initial: 2s
                 maximum: 10s
                 multiplier: 2
-              timeouts:
-                completion: 2m
             - name: app-publish
               polling:
                 attempt_limit: 4
@@ -145,8 +133,6 @@ mprlab_resources:
                 initial: 2s
                 maximum: 10s
                 multiplier: 2
-              timeouts:
-                completion: 4h
             - name: app-release
               polling:
                 attempt_limit: 4
@@ -154,8 +140,6 @@ mprlab_resources:
                 initial: 2s
                 maximum: 10s
                 multiplier: 2
-              timeouts:
-                completion: 30m
             - name: app_deploy.health.same_host
               polling:
                 attempt_limit: 3
@@ -192,8 +176,6 @@ mprlab_resources:
                 maximum: 10s
                 multiplier: 2
             - name: ci
-              timeouts:
-                completion: 30m
             - name: deployment.http-health
               polling:
                 attempt_limit: 3
@@ -381,11 +363,7 @@ mprlab_resources:
                             maximum: 10s
                             multiplier: 2
                           timeouts:
-                            completion: 30m
-                            readiness: 5m
                             request: 30s
-                            shutdown: 30s
-                            startup: 1m
                       tls:
                         mode: automatic
         npm:
