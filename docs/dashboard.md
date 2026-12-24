@@ -89,6 +89,7 @@ The report keeps the sort when you change the date range, switch reports, or ret
 Select a site name to open that site on the Traffic tab with the report's date range.
 The automatic schedule write completes before the site opens. If the write fails, the report stays open and shows the error.
 The site search clears when it hides the opened site.
+The site that is already selected keeps its unsaved edits.
 
 The preview plots the full daily trend with Date (UTC) and count axes and a Visits/Unique legend.
 Visits combines detailed page views and daily request counts. Unique sums the recorded unique visitor counts for the selected sites.
@@ -147,9 +148,9 @@ Aggregate sites show daily request counts. Their unique visitor, engagement, dev
 ## Page links
 
 Select a page under `Pages` on web or `Top pages` on mobile to open it. Web opens a new tab.
-The address combines the page path with the first `http` or `https` origin in the site's allowed origins.
-Traffic data combines the paths of all origins, so a page that exists only on another origin opens at the first origin.
-Without an `http` or `https` origin, pages appear as plain text.
+The link opens the address of the latest visit to that page in the selected interval, without its query.
+The address must be at an `http` or `https` origin in the site's allowed or traffic origins.
+A page without such an address appears as plain text. This includes a page whose recorded address exceeds the storage limit.
 
 ## Location maps
 

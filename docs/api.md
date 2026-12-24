@@ -142,6 +142,9 @@ The API applies the selected order before limiting ranked rows and points.
 Unique counts exclude empty visitor identifiers and use the final normalized bucket.
 Page views include visits without a visitor identifier.
 
+Each `top_pages` entry in `/visits/stats` includes `path`, `url`, and both counts.
+`url` is the address of the latest matching visit without its query. It is `null` when no complete address was recorded at an allowed website origin.
+
 Equal unique counts use the canonical bucket key in ascending order. Locations ranks equal unique counts by page views before applying the canonical bucket order.
 The site, interval, and bot filters apply to both metrics.
 A visitor can appear in multiple buckets or dates. These unique counts are not additive.

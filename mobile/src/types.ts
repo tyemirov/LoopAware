@@ -93,6 +93,8 @@ export type SubscribersResponse = {
 
 export type TopPage = {
   path: string;
+  /** The recorded page address, or null when no complete address exists at an allowed origin. */
+  url: string | null;
   visit_count: number;
   unique_visitor_count: number;
 };

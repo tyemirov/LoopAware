@@ -34,7 +34,6 @@ import { useAccountPhoto, useResourceImage } from "./src/avatar";
 import { ThemeProvider, useTheme, palettes, type ThemeColors } from "./src/theme";
 import { AuthController } from "./src/auth";
 import { loadRuntimeConfig } from "./src/config";
-import { sitePageURL } from "./src/page-link";
 import { compactText, formatCount, formatDate, formatDateTime, formatPercent, sentenceCase } from "./src/format";
 import type {
   Account,
@@ -845,7 +844,7 @@ function TrafficSection(props: { site: Site; dashboard: SiteDashboard; interval:
         ]}
       />
       <Section title="Top pages">
-        <TopPages key={props.site.id} site={props.site} pages={props.dashboard.stats.top_pages} />
+        <TopPages key={props.site.id} pages={props.dashboard.stats.top_pages} />
       </Section>
       <Section title="Attribution">
         <Bars items={attribution.sources} labelFor={(item) => item.value || "Direct"} valueFor={(item) => item.unique_visitor_count} detailFor={item => `${formatCount(item.visit_count)} page views`} />
@@ -863,7 +862,7 @@ function TrafficSection(props: { site: Site; dashboard: SiteDashboard; interval:
   );
 }
 
-function TopPages({ site, pages }: { site: Site; pages: TopPage[] }) {
+function TopPages({ pages }: { pages: TopPage[] }) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
 
   async function openPage(path: string, url: string) {
@@ -878,10 +877,7 @@ function TopPages({ site, pages }: { site: Site; pages: TopPage[] }) {
   return <>
     {failedPath === null ? null : <StatusBanner message={`Could not open ${failedPath} in the browser.`} />}
     <Bars items={pages} labelFor={page => page.path} valueFor={page => page.unique_visitor_count} detailFor={page => `${formatCount(page.visit_count)} page views`}
-      onOpenFor={page => {
-        const url = sitePageURL(site, page.path);
-        return url === null ? undefined : () => void openPage(page.path, url);
-      }} />
+      onOpenFor={({ path, url }) => url ? () => void openPage(path, url) : undefined} />
   </>;
 }
 

@@ -4116,7 +4116,7 @@ Pull request delivery remains separate.
 - [x] [I085] (P1) Open a site from the all-sites report with the selected date range.
   Goal: A site opened from the all-sites report shows the same time interval as the report, on web and mobile.
   Evidence: With `7d` selected in mobile Statistics, a site row opened the site with the interval last used on its Traffic tab. Web report rows did not open sites.
-  Requirements: Apply the report range to the opened site and to later site selections. Keep the site interval when the operator returns to the dashboard without selecting a row. On web, open the Traffic tab, keep pending schedule edits, and show a site that the site search hides.
+  Requirements: Apply the report range to the opened site and to later site selections. Keep the site interval when the operator returns to the dashboard without selecting a row. On web, open the Traffic tab, keep pending schedule edits and unsaved edits of the selected site, and show a site that the site search hides or that was added after the dashboard loaded.
   Validation: Mobile app-flow and web surface-parity tests cover the three ranges. Mobile tests cover the return without a selection. Browser tests cover a failed schedule write and a hidden site.
   Resolution: A report row now sets the traffic interval from the report range before the site loads. Web site names in the report are buttons. The regressions failed before the change. The app-flow tests, the mobile TypeScript check, and the surface-parity and dashboard browser suites passed.
   Changed files include `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
@@ -5686,10 +5686,10 @@ Pull request delivery remains separate.
 
 - [x] [F036] (P1) Open a top page in the browser from the Traffic tab.
   Goal: Operators can visit a page listed under the most visited pages, on web and mobile.
-  Requirements: Open the page path at the first website origin in the site's allowed origins. Encode the recorded path so that it cannot change the host or add a query. Keep pages as plain text for a site without a website origin. On web, open a new tab. On mobile, show an error when the browser cannot open.
-  Validation: Mobile app-flow and web surface-parity tests cover the opened addresses and sites without a website origin. Mobile tests cover recovery from a browser failure.
-  Resolution: Each top page is a link. Traffic data stores one path for all origins of a site, so a page that exists only on a secondary origin opens at the first origin. The app-flow tests, the mobile TypeScript check, and the surface-parity and dashboard browser suites passed.
-  Changed files include `mobile/App.tsx`, `mobile/src/page-link.ts`, `mobile/scripts/test-app-flow.mjs`, `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
+  Requirements: Return the address of the latest matching visit with each top page, without its query. Accept only addresses at the site's allowed or traffic origins, because visitors supply them. Keep a page as plain text when no complete address exists. On web, open a new tab. On mobile, show an error when the browser cannot open.
+  Validation: Go HTTP tests cover trailing slashes, encoded slashes, secondary origins, cut addresses, intervals, and addresses at other hosts. Mobile app-flow and web surface-parity tests cover the opened addresses and plain text pages. Mobile tests cover recovery from a browser failure.
+  Resolution: The visit statistics API returns a `url` with each top page, and web and mobile link to it. The Go API and model tests, the app-flow tests, the mobile TypeScript check, and the surface-parity and dashboard browser suites passed.
+  Changed files include `internal/api/page_address.go`, `internal/api/admin.go`, `internal/model/visit.go`, `docs/api.md`, `mobile/App.tsx`, `mobile/src/types.ts`, `mobile/scripts/test-app-flow.mjs`, `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
 
 - [ ] [F035] (P1) {I023} Open each site on an Overview of its key metrics.
   Goal: Show the state of a site in its first screen.

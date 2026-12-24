@@ -101,3 +101,24 @@ func TestTruncateStringHandlesLimits(testingT *testing.T) {
 	truncatedValue := truncateString(longValue, 3)
 	require.Equal(testingT, longValue[:3], truncatedValue)
 }
+
+func TestSiteVisitPageAddress(testingT *testing.T) {
+	longPath := testVisitBaseURL + "/" + strings.Repeat("a", visitURLMaxLength)
+	for _, scenario := range []struct {
+		name, url, address string
+		complete           bool
+	}{
+		{"keeps the slash and escapes", testVisitBaseURL + "/docs/a%2Fb/", testVisitBaseURL + "/docs/a%2Fb/", true},
+		{"omits query and fragment", testVisitBaseURL + "/pricing?token=secret#plans", testVisitBaseURL + "/pricing", true},
+		{"accepts a cut query", testVisitBaseURL + "/pricing?" + strings.Repeat("b", visitURLMaxLength), testVisitBaseURL + "/pricing", true},
+		{"rejects a cut path", longPath, longPath[:visitURLMaxLength], false},
+	} {
+		testingT.Run(scenario.name, func(testingT *testing.T) {
+			visit, err := NewSiteVisit(SiteVisitInput{SiteID: "s", URL: scenario.url})
+			require.NoError(testingT, err)
+			address, complete := visit.PageAddress()
+			require.Equal(testingT, scenario.address, address)
+			require.Equal(testingT, scenario.complete, complete)
+		})
+	}
+}

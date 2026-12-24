@@ -1123,27 +1123,23 @@ await scenario("mobile traffic uses unique counts for values, bars, and ranked b
   assert(app.requestURLs.some(address => address.includes("interval=7days") && address.includes("sort=unique_visitors")));
 });
 
-await scenario("top pages open in the browser at the site origin", {
+await scenario("top pages open the recorded page addresses in the browser", {
   initialSession: true, trafficProfile: "detailed",
-  topPages: ["/", "/pricing", "/docs/what is new?#1", "//other.example/page"],
-  siteList: () => [{ ...site, traffic_profile: "detailed", allowed_origin: "https://www.example.com/ https://example.org" }],
+  topPages: [
+    { path: "/docs", url: "https://www.example.com/docs/" },
+    { path: "/files/a/b", url: "https://shop.example/files/a%2Fb" },
+  ],
 }, async app => {
   await app.press("Traffic");
-  for (const [path, url] of [
-    ["/", "https://www.example.com/"],
-    ["/pricing", "https://www.example.com/pricing"],
-    ["/docs/what is new?#1", "https://www.example.com/docs/what%20is%20new%3F%231"],
-    ["//other.example/page", "https://www.example.com//other.example/page"],
-  ]) {
+  for (const [path, url] of [["/docs", "https://www.example.com/docs/"], ["/files/a/b", "https://shop.example/files/a%2Fb"]]) {
     await app.pressLink(path);
     assert.equal(app.openedURLs.at(-1), url);
   }
-  assert.deepEqual(app.bar("/pricing"), { value: "2 unique visitors, 4 page views", width: "100%" });
+  assert.deepEqual(app.bar("/docs"), { value: "2 unique visitors, 4 page views", width: "100%" });
 });
 
-for (const allowedOrigin of ["example.com", "app://loopaware"]) await scenario(`top pages stay plain text without a website origin: ${allowedOrigin}`, {
-  initialSession: true, trafficProfile: "detailed", topPages: ["/pricing"],
-  siteList: () => [{ ...site, traffic_profile: "detailed", allowed_origin: allowedOrigin }],
+await scenario("top pages stay plain text without a recorded address", {
+  initialSession: true, trafficProfile: "detailed", topPages: [{ path: "/pricing", url: null }],
 }, async app => {
   await app.press("Traffic");
   assert(app.accessibleLabels().includes("/pricing"));
@@ -1152,7 +1148,7 @@ for (const allowedOrigin of ["example.com", "app://loopaware"]) await scenario(`
 
 let browserUnavailable = true;
 await scenario("top pages report a browser failure and recover", {
-  initialSession: true, trafficProfile: "detailed", topPages: ["/pricing"], browserFailure: () => browserUnavailable,
+  initialSession: true, trafficProfile: "detailed", topPages: [{ path: "/pricing", url: "https://example.com/pricing" }], browserFailure: () => browserUnavailable,
 }, async app => {
   await app.press("Traffic"); await app.pressLink("/pricing");
   assert.match(app.text(), /Could not open \/pricing in the browser\./);
@@ -1413,7 +1409,7 @@ console.log(`${scenarioCount} mobile app flow checks passed`);
 
 /**
  * @param {string} name
- * @param {{ initialSession: boolean, portfolioReport?: StatisticsFixture, fontScale?: number, direction?: "ltr" | "rtl", locationReport?: LocationReportFixture, uniqueTraffic?: boolean, invalidLocationMetadata?: boolean, platform?: "ios"|"android", logoutFailure?: boolean, multipleSites?: boolean, siteList?: () => Array<typeof site>, intervalCounts?: Record<string,number>, faviconFailure?: boolean, faviconFormat?: "png" | "svg" | "ico", emptySites?: boolean, avatarMode?: "refresh" | "expired" | "failed" | "invalid" | "oversized" | "conversion" | "conversion-throw" | "octet-stream", failFirstWrite?: boolean, account?: import("../src/types").Account, systemTheme?: "light" | "dark", storedTheme?: string, storageFailure?: boolean, readFailure?: boolean, holdWrites?: boolean, trafficProfile?: "detailed" | "aggregate", trend?: (siteID: string, interval: string) => TrendPoint[], recentVisits?: import("../src/types").VisitLogEntry[], dashboardFailure?: boolean, rejectLogin?: boolean, sitesFailure?: boolean, deferDashboard?: boolean, deferSites?: boolean, portfolioFailure?: boolean, deferPortfolio?: boolean, topPages?: string[], browserFailure?: () => boolean }} options
+ * @param {{ initialSession: boolean, portfolioReport?: StatisticsFixture, fontScale?: number, direction?: "ltr" | "rtl", locationReport?: LocationReportFixture, uniqueTraffic?: boolean, invalidLocationMetadata?: boolean, platform?: "ios"|"android", logoutFailure?: boolean, multipleSites?: boolean, siteList?: () => Array<typeof site>, intervalCounts?: Record<string,number>, faviconFailure?: boolean, faviconFormat?: "png" | "svg" | "ico", emptySites?: boolean, avatarMode?: "refresh" | "expired" | "failed" | "invalid" | "oversized" | "conversion" | "conversion-throw" | "octet-stream", failFirstWrite?: boolean, account?: import("../src/types").Account, systemTheme?: "light" | "dark", storedTheme?: string, storageFailure?: boolean, readFailure?: boolean, holdWrites?: boolean, trafficProfile?: "detailed" | "aggregate", trend?: (siteID: string, interval: string) => TrendPoint[], recentVisits?: import("../src/types").VisitLogEntry[], dashboardFailure?: boolean, rejectLogin?: boolean, sitesFailure?: boolean, deferDashboard?: boolean, deferSites?: boolean, portfolioFailure?: boolean, deferPortfolio?: boolean, topPages?: Array<{ path: string, url: string | null }>, browserFailure?: () => boolean }} options
  * @param {(app: { signIn: (waitFor?: "idle" | "heldResponse") => Promise<void>, startPendingSignIn: () => Promise<void>, completeSignIn: () => Promise<void>, expectSignInPending: () => void, press: (label: string, waitFor?: "idle" | "heldResponse", touch?: {locationX:number,locationY:number}) => Promise<void>, refresh: () => Promise<void>, release: () => Promise<void>, expectSignedIn: () => void, text: () => string, requests: string[], requestURLs: string[], buttonLabels: () => string[], accessibleLabels: () => string[], openedURLs: string[], pressLink: (label: string) => Promise<void>, linkStyle: (label: string) => { fontSize: number; minHeight: number }, mapGeometry: () => {width:number|string,aspectRatio:number,centered:boolean}, mapMarkerSizes: () => number[], layoutMap: (width:number) => Promise<void>, failLocationMap: () => Promise<void>, locationMap: () => {uri:string,svg:string,label:string,aspectRatio:number}|null, homeIcon: () => number | undefined, statisticsBesideAvatar: () => boolean, layoutStatisticsTotals: (summaryWidth: number, valueWidth: number) => Promise<string>, statisticsSiteDirection: (label: string) => string, synchronizeStatistics: () => Promise<void>, type: (label:string,value:string) => Promise<void>, inputValue: (label:string) => string|null, expanded: (label:string) => boolean, keyboardDismissals: () => number, lastInterval: () => string, background: () => string, selected: (label:string) => boolean, storedTheme: () => string | undefined, system: (scheme: "light" | "dark", foreground?: boolean) => Promise<void>, remount: () => Promise<void>, recoverPhoto: () => void, holdNextPhoto: () => void, releasePhoto: () => Promise<void>, recoverStorage: () => void, releaseWrite: () => Promise<void>, trend: () => string[][], graph: () => {yLabel:string, topMargin:number, plotHeight:number, dateMargin:number, segments: import("react-test-renderer").ReactTestInstance[], points: import("react-test-renderer").ReactTestInstance[]}, layoutGraph: (width:number) => Promise<void>, bar: (label:string) => {value:string,width:string}|null, waitFor: (predicate: () => boolean) => Promise<void>, imageUris: () => string[], siteIcon: (label: string) => string | null, siteIconDecorative: (label: string) => boolean, siteIconError: (label: string) => Promise<void>, siteFilterInline: () => boolean, avatarEvent: (event: "load" | "error") => Promise<void>, avatarCallback: (event: "load" | "error") => () => void, setAccount: (account: import("../src/types").Account) => void, back: () => Promise<void>, buttonText: (label:string) => string, buttonValue: (label:string) => string | undefined, focused: () => string, nativeAppearance: () => string, statusBarStyle: () => string } & SiteStripHarness) => Promise<void>} check
  */
 async function scenario(name, options, check) {
@@ -1552,7 +1548,7 @@ async function scenario(name, options, check) {
         } else if (/\/visits\/(attribution|engagement|devices|locations)$/.test(path) || (options.dashboardFailure && path.endsWith("/visits/stats"))) {
           status = 409; payload = { error: "metric_unavailable", traffic_profile: "aggregate" };
         } else if (path.endsWith("/visits/stats")) {
-          payload = { site_id: path.split("/")[3], interval, traffic_profile: visibleSite.traffic_profile, visit_count: visitCount, unique_visitor_count: options.trafficProfile === "detailed" ? options.intervalCounts ? visitCount : 8 : null, top_pages: options.topPages ? options.topPages.map(path => ({ path, visit_count: 4, unique_visitor_count: 2 })) : options.uniqueTraffic ? ranked("path","/reach","/busy") : options.intervalCounts ? [{path:`/page-${interval}`,visit_count:visitCount,unique_visitor_count:visitCount}] : null, recent_visits: options.recentVisits ?? null };
+          payload = { site_id: path.split("/")[3], interval, traffic_profile: visibleSite.traffic_profile, visit_count: visitCount, unique_visitor_count: options.trafficProfile === "detailed" ? options.intervalCounts ? visitCount : 8 : null, top_pages: options.topPages ? options.topPages.map(page => ({ ...page, visit_count: 4, unique_visitor_count: 2 })) : options.uniqueTraffic ? ranked("path","/reach","/busy") : options.intervalCounts ? [{path:`/page-${interval}`,visit_count:visitCount,unique_visitor_count:visitCount}] : null, recent_visits: options.recentVisits ?? null };
         } else if (path.endsWith("/visits/trend")) {
           payload = { site_id: path.split("/")[3], interval, trend: options.trend ? options.trend(path.split("/")[3], interval) : [] };
         } else {
