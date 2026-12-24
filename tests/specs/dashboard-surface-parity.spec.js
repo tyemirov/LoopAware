@@ -1,5 +1,6 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { test, expect } from '@playwright/test';
 import { resolveTestConfig } from '../helpers/config.js';
@@ -507,29 +508,45 @@ test('a report site row keeps the report open until its schedule edit saves', as
 });
 
 test('top pages link to the pages at the site origin', async ({ page }) => {
-  const cookie = buildSessionCookie(config, admin);
-  const primary = buildUniqueOrigin('page-links');
-  const site = await createTestSite(config, cookie, {
-    name: buildUniqueName('Page links'), allowedOrigin: `${primary}/ https://secondary.example`, ownerEmail: config.adminEmail,
+  // A real site server receives the new tab, because request routing can miss the first request of a noopener tab.
+  /** @type {Array<{ url: string | undefined, referer: string | undefined }>} */
+  const siteRequests = [];
+  const siteServer = createServer((request, response) => {
+    siteRequests.push({ url: request.url, referer: request.headers.referer });
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end('Opened page');
   });
-  const paths = ['/', '/pricing', '/docs/what is new?#1', '//other.example/page'];
-  await page.route(`**/api/sites/${site.id}/visits/stats?**`, route => route.fulfill({ json: {
-    site_id: site.id, interval: 'all', visit_count: 4, unique_visitor_count: 4, recent_visits: [],
-    top_pages: paths.map(path => ({ path, visit_count: 1, unique_visitor_count: 1 })),
-  } }));
-  await page.context().route(`${primary}/**`, route => route.fulfill({ contentType: 'text/html', body: 'Opened page' }));
-  await openDashboard(page, config, admin);
-  await selectSite(page, site.id);
-  const links = page.locator('#top-pages-chart').getByRole('link');
-  await expect(links).toHaveText(paths);
-  expect(await links.evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual([
-    `${primary}/`, `${primary}/pricing`, `${primary}/docs/what%20is%20new%3F%231`, `${primary}//other.example/page`,
-  ]);
-  const opened = page.context().waitForEvent('page');
-  await page.getByRole('link', { name: '/pricing', exact: true }).click();
-  const popup = await opened;
-  await expect(popup).toHaveURL(`${primary}/pricing`);
-  await expect(page.locator('#site-dashboard-view')).toBeVisible();
+  await new Promise(resolve => siteServer.listen(0, '127.0.0.1', () => resolve(undefined)));
+  try {
+    const address = siteServer.address();
+    if (!address || typeof address === 'string') throw new Error('site_server_address_unavailable');
+    const primary = `http://127.0.0.1:${address.port}`;
+    const site = await createTestSite(config, buildSessionCookie(config, admin), {
+      name: buildUniqueName('Page links'), allowedOrigin: `${primary}/ https://secondary.example`, ownerEmail: config.adminEmail,
+    });
+    const paths = ['/', '/pricing', '/docs/what is new?#1', '//other.example/page'];
+    await page.route(`**/api/sites/${site.id}/visits/stats?**`, route => route.fulfill({ json: {
+      site_id: site.id, interval: 'all', visit_count: 4, unique_visitor_count: 4, recent_visits: [],
+      top_pages: paths.map(path => ({ path, visit_count: 1, unique_visitor_count: 1 })),
+    } }));
+    await openDashboard(page, config, admin);
+    await selectSite(page, site.id);
+    const links = page.locator('#top-pages-chart').getByRole('link');
+    await expect(links).toHaveText(paths);
+    expect(await links.evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual([
+      `${primary}/`, `${primary}/pricing`, `${primary}/docs/what%20is%20new%3F%231`, `${primary}//other.example/page`,
+    ]);
+    const opened = page.context().waitForEvent('page');
+    await page.getByRole('link', { name: '/pricing', exact: true }).click();
+    const popup = await opened;
+    await expect(popup).toHaveURL(`${primary}/pricing`);
+    await expect(popup.locator('body')).toHaveText('Opened page');
+    expect(siteRequests.filter(request => request.url === '/pricing')).toEqual([{ url: '/pricing', referer: undefined }]);
+    await expect(page.locator('#site-dashboard-view')).toBeVisible();
+  } finally {
+    siteServer.closeAllConnections();
+    await new Promise(resolve => siteServer.close(resolve));
+  }
 });
 
 test('top pages stay plain text for a site without a website origin', async ({ page }) => {
