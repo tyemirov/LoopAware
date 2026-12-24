@@ -12,7 +12,6 @@ import sys
 import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
@@ -350,34 +349,6 @@ def test_bootstrap_capture_uses_manifest_inputs_with_ambient_values(gateway: Gat
     synthetic_capture(gateway, tmp_path, dict.fromkeys(names, "synthetic-ambient-context-must-not-enter-capture"))
 
 
-@pytest.mark.parametrize(("operation", "minutes"), [("app-release", 30), ("app-publish", 240), ("app-deploy", 330)])
-def test_lifecycle_phase_completion_budget(
-    gateway: Gateway, tmp_path: Path, operation: str, minutes: int,
-) -> None:
-    """Resolve each phase's own completion budget through the Gateway policy capture."""
-    executable = gateway.executable
-    repository = tmp_path / "application"
-    prepare_synthetic_application(repository, MANIFEST_PATH.read_bytes())
-    environment = fixture_environment(tmp_path, executable)
-    for arguments in (("init", "--quiet"), ("add", ".gitignore", ".mprlab/deploy/resources.yml")):
-        subprocess.run(["git", "-C", str(repository), *arguments],
-                       env=environment, stdin=subprocess.DEVNULL, capture_output=True,
-                       text=True, timeout=30, check=True)
-    child = f"import json, os; print(json.loads(os.environ[{CAPTURE_VARIABLE!r}])['parent_deadline'])"
-    budget = timedelta(minutes=minutes)
-    before = datetime.now(timezone.utc)
-    result = subprocess.run(
-        [str(executable), "bootstrap-run", "--repo-root", str(repository.resolve()),
-         "--operation", operation, "--", sys.executable, "-c", child],
-        env=environment, stdin=subprocess.DEVNULL,
-        capture_output=True, text=True, timeout=30, check=False,
-    )
-    after = datetime.now(timezone.utc)
-    assert result.returncode == 0, result.stdout + result.stderr
-    deadline = datetime.fromisoformat(result.stdout.strip())
-    assert before + budget <= deadline <= after + budget
-
-
 @pytest.fixture
 def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) -> Callable:
     action_module = gateway.action_module
@@ -386,8 +357,7 @@ def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) ->
     publication = next(entry for entry in manifest["targets"]["npm"]["packages"] if entry["id"] == RESOURCE)
     artifact = next(entry for entry in manifest["artifacts"]["npm_packages"] if entry["id"] == publication["artifact"])
 
-    def run(*, ready_after: float = 78, error: str = "E404", operation: str = VERIFY_OPERATION,
-            parent_seconds: float | None = None) -> tuple[dict, Clock, list[float]]:
+    def run(*, ready_after: float = 78, error: str = "E404", operation: str = VERIFY_OPERATION) -> tuple[dict, Clock, list[float]]:
         request = {
             "schema_version": 1,
             "action": "read-version",
@@ -403,10 +373,7 @@ def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) ->
         else:
             response = [{"name": request["package"], "version": request["version"]}]
         arguments = {"argv": [str(executable), "npm-publication-operation"], "stdin": json.dumps(request)}
-        descriptor = capture.copy()
-        if parent_seconds is not None:
-            descriptor["parent_deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=parent_seconds)).isoformat()
-        monkeypatch.setenv(CAPTURE_VARIABLE, json.dumps(descriptor))
+        monkeypatch.setenv(CAPTURE_VARIABLE, json.dumps(capture))
         clock = Clock()
         calls = []
 
@@ -440,19 +407,10 @@ def test_accepted_version_becomes_readable_after_processing(observe: Callable) -
     assert 78 <= calls[-1] < 88
 
 
-def test_absent_version_stops_at_publication_deadline(observe: Callable) -> None:
+def test_absent_version_stops_at_attempt_limit(observe: Callable) -> None:
     result, clock, calls = observe(ready_after=float("inf"))
-    assert result["failed"]
-    assert "deadline_exhausted" in result.get("msg", ""), result
-    assert 4 * 60 * 60 - 10 <= clock.elapsed < 4 * 60 * 60
-    assert calls[-1] == clock.elapsed
-
-
-def test_parent_deadline_stops_observation_earlier(observe: Callable) -> None:
-    result, clock, calls = observe(parent_seconds=20)
-    assert result["failed"]
-    assert "deadline_exhausted" in result.get("msg", ""), result
-    assert clock.elapsed < 20
+    assert result["rc"] == 1
+    assert len(calls) == 1443
     assert calls[-1] == clock.elapsed
 
 
@@ -480,7 +438,7 @@ def test_publish_mutation_keeps_the_existing_retry_policy(gateway: Gateway, capt
 
 
 
-def test_archive_policy_matches_version_visibility_without_new_deadlines(
+def test_archive_policy_matches_version_visibility(
     gateway: Gateway, capture: dict,
 ) -> None:
     action_module = gateway.action_module
@@ -490,9 +448,7 @@ def test_archive_policy_matches_version_visibility_without_new_deadlines(
     publish = contract.mprlab_execution_policy(json.dumps(capture), "app_publish.npm.publish")
     assert contract.mprlab_execution_polling(archive) == contract.mprlab_execution_polling(version)
     assert contract.mprlab_execution_polling(archive)["attempt_limit"] == 1443
-    for timeout in ("startup", "completion", "readiness", "request", "shutdown"):
-        assert archive[timeout] == publish[timeout]
-    assert archive["completion"] == 4 * 60 * 60 * 1_000_000_000
+    assert archive["request"] == publish["request"]
 
 
 def test_archive_transport_recovers_after_four_attempts(observe: Callable) -> None:
@@ -502,19 +458,10 @@ def test_archive_transport_recovers_after_four_attempts(observe: Callable) -> No
     assert 78 <= calls[-1] < 88
 
 
-def test_archive_transport_exhausts_at_existing_publication_deadline(observe: Callable) -> None:
+def test_archive_transport_stops_at_attempt_limit(observe: Callable) -> None:
     result, clock, calls = observe(operation=ARCHIVE_OPERATION, error="connection reset", ready_after=float("inf"))
-    assert result["failed"]
-    assert "deadline_exhausted" in result.get("msg", ""), result
-    assert len(calls) <= 1443
-    assert 4 * 60 * 60 - 10 <= clock.elapsed < 4 * 60 * 60
-
-
-def test_archive_transport_respects_shorter_parent_deadline(observe: Callable) -> None:
-    result, clock, calls = observe(operation=ARCHIVE_OPERATION, error="connection reset", parent_seconds=20)
-    assert result["failed"]
-    assert "deadline_exhausted" in result.get("msg", ""), result
-    assert clock.elapsed < 20
+    assert result["rc"] == 1
+    assert len(calls) == 1443
     assert calls[-1] == clock.elapsed
 
 
@@ -534,19 +481,8 @@ def test_archive_etarget_recovers_after_four_attempts(observe: Callable) -> None
     assert 78 <= calls[-1] < 88
 
 
-def test_archive_etarget_exhausts_at_existing_publication_deadline(observe: Callable) -> None:
+def test_archive_etarget_stops_at_attempt_limit(observe: Callable) -> None:
     result, clock, calls = observe(operation=ARCHIVE_OPERATION, error="ETARGET", ready_after=float("inf"))
-    assert result["failed"]
-    assert "deadline_exhausted" in result.get("msg", ""), result
-    assert 4 < len(calls) <= 1443
-    assert 4 * 60 * 60 - 10 <= clock.elapsed < 4 * 60 * 60
-    assert calls[-1] == clock.elapsed
-
-
-def test_archive_etarget_respects_shorter_parent_deadline(observe: Callable) -> None:
-    result, clock, calls = observe(operation=ARCHIVE_OPERATION, error="ETARGET", parent_seconds=20)
-    assert result["failed"]
-    assert "deadline_exhausted" in result.get("msg", ""), result
-    assert 1 < len(calls) <= 4
-    assert clock.elapsed < 20
+    assert result["rc"] == 1
+    assert len(calls) == 1443
     assert calls[-1] == clock.elapsed

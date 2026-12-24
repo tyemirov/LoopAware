@@ -25,7 +25,7 @@ The manifest uses three catalogs:
 - `artifacts` declares the outputs that LoopAware builds.
 - `targets` declares each required result and the artifact that it uses.
 
-This structure requires FWD v9.3.42 or later. FWD v9.3.41 and earlier releases use a separate `publications` catalog and reject this manifest.
+This manifest requires a FWD release later than v9.3.55. FWD v9.3.55 and earlier releases require time limits that this manifest does not declare, and reject it.
 Keep each `binding` value unchanged. FWD uses it to identify existing deliveries.
 
 Gateway assigns a CalVer release version, which the bundled npm package also uses. The native store versions follow the platform settings below.
@@ -65,8 +65,8 @@ Chrome-Lighthouse visits as automated. The `browser_audit_visits_migrated` log r
 The migration preserves all rows and other fields. Historical private proxy addresses cannot recover the original client
 address and remain intact. Reports read the corrected raw flags; previously delivered emails retain their original contents.
 
-The manifest sets completion budgets of 30 minutes for release, four hours for publication, and five hours and 30 minutes for deployment.
-Gateway starts the deployment budget after verified publication. Shorter parent deadlines still apply.
+The manifest sets one time limit, `timeouts.request`, for each provider request.
+Release, publication, and deployment have no completion budget.
 
 ## Private inputs
 
