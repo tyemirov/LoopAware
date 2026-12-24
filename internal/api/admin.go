@@ -411,10 +411,12 @@ type LocationMapPoint struct {
 	Areas []LocationArea `json:"areas"`
 }
 
+// TopPageEntry describes a ranked page. URL is null when no complete address was recorded at an allowed website origin.
 type TopPageEntry struct {
-	Path               string `json:"path"`
-	VisitCount         int64  `json:"visit_count"`
-	UniqueVisitorCount int64  `json:"unique_visitor_count"`
+	Path               string  `json:"path"`
+	URL                *string `json:"url"`
+	VisitCount         int64   `json:"visit_count"`
+	UniqueVisitorCount int64   `json:"unique_visitor_count"`
 }
 
 type VisitLogEntry struct {
@@ -1381,10 +1383,10 @@ func (handlers *SiteHandlers) VisitStats(context *gin.Context) {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
 		return
 	}
-	entries := make([]TopPageEntry, 0, len(topPages))
-	for _, page := range topPages {
-		entry := TopPageEntry(page)
-		entries = append(entries, entry)
+	entries, err := handlers.topPageEntries(context.Request.Context(), site, topPages, interval.StartTime())
+	if err != nil {
+		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		return
 	}
 	recentVisits, err := handlers.recentVisits(context.Request.Context(), site.ID, 6, interval.StartTime())
 	if err != nil {

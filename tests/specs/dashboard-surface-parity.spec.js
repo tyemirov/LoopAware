@@ -1,5 +1,6 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { test, expect } from '@playwright/test';
 import { resolveTestConfig } from '../helpers/config.js';
@@ -434,3 +435,203 @@ for (const trafficProfile of ['detailed', 'aggregate']) {
     await expect(page.locator('#traffic-interval-7days')).toBeChecked();
   });
 }
+
+/** Creates two owned sites, then opens the owner's all-sites report. */
+async function openOwnerReport(page) {
+  const owner = buildAdminUser(config, { email: buildUniqueEmail('report-drilldown') });
+  const cookie = buildSessionCookie(config, owner);
+  const first = await createTestSite(config, cookie, {
+    name: buildUniqueName('Drilldown first'), allowedOrigin: buildUniqueOrigin('drilldown-first'), ownerEmail: owner.email,
+  });
+  const second = await createTestSite(config, cookie, {
+    name: buildUniqueName('Drilldown second'), allowedOrigin: buildUniqueOrigin('drilldown-second'), ownerEmail: owner.email,
+  });
+  await openDashboard(page, config, owner);
+  return { owner, cookie, first, second, statistics: page.getByRole('button', { name: 'Statistics', exact: true }) };
+}
+
+for (const [label, interval] of [['1 day', '1day'], ['7 days', '7days'], ['30 days', '30days']]) {
+  test(`a report site row opens the site Traffic tab with the ${label} range`, async ({ page }) => {
+    const { first, second, statistics } = await openOwnerReport(page);
+    await selectSite(page, first.id);
+    await statistics.click();
+    await page.locator('#all-sites-traffic-days').getByText(label, { exact: true }).click();
+    for (const site of [second, first]) {
+      const stats = page.waitForRequest(request => request.url().includes(`/api/sites/${site.id}/visits/stats?interval=${interval}`));
+      await page.getByRole('button', { name: site.name, exact: true }).click();
+      await stats;
+      await expect(page.locator('#site-dashboard-view')).toBeVisible();
+      await expect(page.locator(`#sites-list [data-site-id="${site.id}"]`)).toHaveClass(/active/);
+      await expect(page.locator('#dashboard-section-tab-traffic')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#dashboard-section-tab-traffic')).toBeFocused();
+      await expect(page.locator(`#traffic-interval-${interval}`)).toBeChecked();
+      await page.locator('#dashboard-section-tab-feedback').click();
+      await statistics.click();
+    }
+    // The selected site opens on Traffic again after another tab was chosen.
+    await page.getByRole('button', { name: first.name, exact: true }).click();
+    await expect(page.locator('#dashboard-section-tab-traffic')).toHaveAttribute('aria-selected', 'true');
+  });
+}
+
+test('a report site row opens a site that the site search hides', async ({ page }) => {
+  const { first, second, statistics } = await openOwnerReport(page);
+  await page.locator('#site-search-toggle-button').click();
+  await page.locator('#site-search-input').fill(first.name);
+  await expect(page.locator(`#sites-list [data-site-id="${second.id}"]`)).toHaveCount(0);
+  await statistics.click();
+  await page.getByRole('button', { name: second.name, exact: true }).click();
+  await expect(page.locator(`#sites-list [data-site-id="${second.id}"]`)).toHaveClass(/active/);
+  await expect(page.locator('#site-search-input')).toHaveValue('');
+});
+
+test('a report site row keeps the report open until its schedule edit saves', async ({ page }) => {
+  const { owner, cookie, second, statistics } = await openOwnerReport(page);
+  await savePortfolioTrafficReportSchedule(config, cookie, {
+    enabled: true, frequency: 'daily', recipient_email: owner.email,
+    timezone: 'UTC', send_hour: 7, send_minute: 15, weekday: 1, month_day: 1,
+  });
+  await statistics.click();
+  const sendTime = page.locator('#all-sites-traffic-report-send-time');
+  await expect(sendTime).toHaveValue('07:15');
+  await page.route('**/api/reports/traffic/portfolio/schedule*', route => route.fulfill({
+    status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'save_failed' }),
+  }), { times: 1 });
+  await sendTime.fill('13:25');
+  const row = page.getByRole('button', { name: second.name, exact: true });
+  await row.click();
+  await expect(page.locator('#all-sites-traffic-report-status')).toHaveText('Failed to save site.');
+  await expect(page.locator('#all-sites-traffic-view')).toBeVisible();
+  await row.click();
+  await expect(page.locator('#site-dashboard-view')).toBeVisible();
+  expect((await fetchPortfolioTrafficReportSchedule(config, cookie)).send_hour).toBe(13);
+});
+
+test('a report site row keeps unsaved edits of the selected site', async ({ page }) => {
+  const { first, statistics } = await openOwnerReport(page);
+  await selectSite(page, first.id);
+  await page.locator('#dashboard-section-tab-admin').click();
+  // An empty name is invalid, so the edit stays unsaved.
+  await page.locator('#edit-site-name').fill('');
+  await statistics.click();
+  await page.getByRole('button', { name: first.name, exact: true }).click();
+  await expect(page.locator('#dashboard-section-tab-traffic')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#traffic-interval-30days')).toBeChecked();
+  await page.locator('#dashboard-section-tab-admin').click();
+  await expect(page.locator('#edit-site-name')).toHaveValue('');
+});
+
+test('a report site row opens a site added after the dashboard loaded', async ({ page }) => {
+  const { owner, cookie, statistics } = await openOwnerReport(page);
+  const added = await createTestSite(config, cookie, {
+    name: buildUniqueName('Drilldown added'), allowedOrigin: buildUniqueOrigin('drilldown-added'), ownerEmail: owner.email,
+  });
+  await expect(page.locator(`#sites-list [data-site-id="${added.id}"]`)).toHaveCount(0);
+  await statistics.click();
+  const row = page.getByRole('button', { name: added.name, exact: true });
+  await page.route('**/api/sites', route => route.fulfill({ json: { sites: [] } }), { times: 1 });
+  await row.click();
+  await expect(page.locator('#all-sites-traffic-status')).toHaveText('Site access is no longer available.');
+  await row.click();
+  await expect(page.locator(`#sites-list [data-site-id="${added.id}"]`)).toHaveClass(/active/);
+  await expect(page.locator('#site-dashboard-view')).toBeVisible();
+});
+
+test('a slow report site lookup does not replace a later choice', async ({ page }) => {
+  const { owner, cookie, first, statistics } = await openOwnerReport(page);
+  await selectSite(page, first.id);
+  const added = await createTestSite(config, cookie, {
+    name: buildUniqueName('Drilldown slow'), allowedOrigin: buildUniqueOrigin('drilldown-slow'), ownerEmail: owner.email,
+  });
+  await statistics.click();
+  /** @type {() => void} */
+  let release = () => {};
+  const held = new Promise(resolve => { release = () => resolve(undefined); });
+  await page.route('**/api/sites', async route => { await held; await route.continue(); }, { times: 1 });
+  const lookup = page.waitForResponse(response => new URL(response.url()).pathname === '/api/sites');
+  await page.getByRole('button', { name: added.name, exact: true }).click();
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+  await expect(page.locator('#site-dashboard-view')).toBeVisible();
+  await page.locator('#dashboard-section-tab-admin').click();
+  release();
+  await (await lookup).finished();
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)));
+  await expect(page.locator(`#sites-list [data-site-id="${first.id}"]`)).toHaveClass(/active/);
+  await expect(page.locator('#dashboard-section-tab-admin')).toHaveAttribute('aria-selected', 'true');
+});
+
+for (const [name, tab, input] of [['allowed', 'admin', '#edit-site-origin'], ['traffic', 'traffic', '[data-traffic-origin-placeholder]']]) {
+  test(`top page links reload after a change of the ${name} origins`, async ({ page }) => {
+    const { first } = await openOwnerReport(page);
+    let url = `${first.allowed_origin}/pricing`;
+    await page.route(`**/api/sites/${first.id}/visits/stats?**`, route => route.fulfill({ json: {
+      site_id: first.id, interval: 'all', visit_count: 1, unique_visitor_count: 1, recent_visits: [],
+      top_pages: [{ path: '/pricing', url, visit_count: 1, unique_visitor_count: 1 }],
+    } }));
+    await selectSite(page, first.id);
+    const link = page.locator('#top-pages-chart').getByRole('link', { name: '/pricing', exact: true });
+    await expect(link).toHaveAttribute('href', url);
+    const changedOrigin = buildUniqueOrigin('drilldown-changed');
+    url = `${changedOrigin}/pricing`;
+    await page.locator(`#dashboard-section-tab-${tab}`).click();
+    await page.locator(input).fill(changedOrigin);
+    await expect(page.locator('#site-status')).toHaveText('Site updated.');
+    await page.locator('#dashboard-section-tab-traffic').click();
+    await expect(link).toHaveAttribute('href', url);
+  });
+}
+
+test('top pages link to the recorded page addresses', async ({ page }) => {
+  // A real site server receives the new tab, because request routing can miss the first request of a noopener tab.
+  /** @type {Array<{ url: string | undefined, referer: string | undefined }>} */
+  const siteRequests = [];
+  const siteServer = createServer((request, response) => {
+    siteRequests.push({ url: request.url, referer: request.headers.referer });
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end('Opened page');
+  });
+  await new Promise(resolve => siteServer.listen(0, '127.0.0.1', () => resolve(undefined)));
+  try {
+    const address = siteServer.address();
+    if (!address || typeof address === 'string') throw new Error('site_server_address_unavailable');
+    const primary = `http://127.0.0.1:${address.port}`;
+    const site = await createTestSite(config, buildSessionCookie(config, admin), {
+      name: buildUniqueName('Page links'), allowedOrigin: primary, ownerEmail: config.adminEmail,
+    });
+    const topPages = [
+      { path: '/pricing', url: `${primary}/pricing` },
+      { path: '/docs', url: `${primary}/docs/` },
+      { path: '/files/a/b', url: 'https://secondary.example/files/a%2Fb' },
+    ];
+    await page.route(`**/api/sites/${site.id}/visits/stats?**`, route => route.fulfill({ json: {
+      site_id: site.id, interval: 'all', visit_count: 3, unique_visitor_count: 3, recent_visits: [],
+      top_pages: topPages.map(topPage => ({ ...topPage, visit_count: 1, unique_visitor_count: 1 })),
+    } }));
+    await openDashboard(page, config, admin);
+    await selectSite(page, site.id);
+    const links = page.locator('#top-pages-chart').getByRole('link');
+    await expect(links).toHaveText(topPages.map(topPage => topPage.path));
+    expect(await links.evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual(topPages.map(topPage => topPage.url));
+    const opened = page.context().waitForEvent('page');
+    await page.getByRole('link', { name: '/pricing', exact: true }).click();
+    const popup = await opened;
+    await expect(popup).toHaveURL(`${primary}/pricing`);
+    await expect(popup.locator('body')).toHaveText('Opened page');
+    expect(siteRequests.filter(request => request.url === '/pricing')).toEqual([{ url: '/pricing', referer: undefined }]);
+    await expect(page.locator('#site-dashboard-view')).toBeVisible();
+  } finally {
+    siteServer.closeAllConnections();
+    await new Promise(resolve => siteServer.close(resolve));
+  }
+});
+
+test('top pages without a recorded address stay plain text', async ({ page }) => {
+  const { first } = await openOwnerReport(page);
+  await page.route(`**/api/sites/${first.id}/visits/stats?**`, route => route.fulfill({ json: {
+    site_id: first.id, interval: 'all', visit_count: 1, unique_visitor_count: 1, recent_visits: [],
+    top_pages: [{ path: '/pricing', url: null, visit_count: 1, unique_visitor_count: 1 }],
+  } }));
+  await selectSite(page, first.id);
+  await expect(page.locator('#top-pages-chart .path-row__label')).toHaveText('/pricing');
+  await expect(page.locator('#top-pages-chart').getByRole('link')).toHaveCount(0);
+});

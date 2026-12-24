@@ -571,16 +571,32 @@ for (const platform of /** @type {const} */ (["ios", "android"])) await scenario
   assert(!app.buttonLabels().includes("Close account menu"));
 });
 
-await scenario("statistics report rows open the chosen team site overview and preserve the interval", {
+const statisticsIntervalCarryovers = [["30d", "30 days", "30days"], ["7d", "7 days", "7days"], ["1d", "1 day", "1day"]];
+for (const [label, accessibleLabel, interval] of statisticsIntervalCarryovers) await scenario(`statistics report rows open the chosen team site overview with the ${label} report range`, {
   initialSession: true, multipleSites: true,
 }, async app => {
-  await app.press("Traffic"); await app.press("7d");
+  await app.press("Traffic"); await app.press("All");
   await app.press("Statistics");
+  if (!app.selected(accessibleLabel)) await app.press(accessibleLabel);
+  const requestStart = app.requestURLs.length;
   await app.press("Open site Other site");
   assert.equal(app.selected("Other site"), true);
   assert.equal(app.selected("Overview"), true);
   assert.match(app.text(), /Requests 23/);
-  await app.press("Traffic"); assert.equal(app.selected("7d"), true);
+  const visitRequests = app.requestURLs.slice(requestStart).map(value => new URL(value)).filter(url => url.pathname.includes("/visits/"));
+  assert(visitRequests.length > 0);
+  for (const url of visitRequests) assert.equal(url.searchParams.get("interval"), interval);
+  await app.press("Traffic"); assert.equal(app.selected(label), true);
+  await app.press("Aggregate site"); assert.equal(app.lastInterval(), interval);
+  await app.press("Statistics"); assert.equal(app.selected(accessibleLabel), true);
+});
+
+await scenario("statistics keeps the site traffic interval when no report row is opened", {
+  initialSession: true, multipleSites: true,
+}, async app => {
+  await app.press("Traffic"); await app.press("All");
+  await app.press("Statistics"); await app.press("7 days"); await app.press("Dashboard");
+  assert.equal(app.selected("All"), true);
 });
 
 for (const options of [{ emptySites: true }, { dashboardFailure: true }, { sitesFailure: true }]) await scenario("statistics remains available without a site dashboard " + JSON.stringify(options), {
@@ -1107,6 +1123,42 @@ await scenario("mobile traffic uses unique counts for values, bars, and ranked b
   assert(app.requestURLs.some(address => address.includes("interval=7days") && address.includes("sort=unique_visitors")));
 });
 
+await scenario("top pages open the recorded page addresses in the browser", {
+  initialSession: true, trafficProfile: "detailed",
+  topPages: [
+    { path: "/docs", url: "https://www.example.com/docs/" },
+    { path: "/files/a/b", url: "https://shop.example/files/a%2Fb" },
+  ],
+}, async app => {
+  await app.press("Traffic");
+  for (const [path, url] of [["/docs", "https://www.example.com/docs/"], ["/files/a/b", "https://shop.example/files/a%2Fb"]]) {
+    await app.pressLink(path);
+    assert.equal(app.openedURLs.at(-1), url);
+  }
+  assert.deepEqual(app.bar("/docs"), { value: "2 unique visitors, 4 page views", width: "100%" });
+});
+
+await scenario("top pages stay plain text without a recorded address", {
+  initialSession: true, trafficProfile: "detailed", topPages: [{ path: "/pricing", url: null }],
+}, async app => {
+  await app.press("Traffic");
+  assert(app.accessibleLabels().includes("/pricing"));
+  assert(!app.buttonLabels().includes("/pricing"));
+});
+
+let browserUnavailable = true;
+await scenario("top pages report a browser failure and recover", {
+  initialSession: true, trafficProfile: "detailed", topPages: [{ path: "/pricing", url: "https://example.com/pricing" }], browserFailure: () => browserUnavailable,
+}, async app => {
+  await app.press("Traffic"); await app.pressLink("/pricing");
+  assert.match(app.text(), /Could not open \/pricing in the browser\./);
+  assert.deepEqual(app.openedURLs, []);
+  browserUnavailable = false;
+  await app.pressLink("/pricing");
+  assert.doesNotMatch(app.text(), /Could not open/);
+  assert.deepEqual(app.openedURLs, ["https://example.com/pricing"]);
+});
+
 await scenario("detailed Trend follows Locations and plots dates chronologically with labeled axes", {
   initialSession: true, trafficProfile: "detailed", trend: () => trendPoints,
 }, async (app) => {
@@ -1357,8 +1409,8 @@ console.log(`${scenarioCount} mobile app flow checks passed`);
 
 /**
  * @param {string} name
- * @param {{ initialSession: boolean, portfolioReport?: StatisticsFixture, fontScale?: number, direction?: "ltr" | "rtl", locationReport?: LocationReportFixture, uniqueTraffic?: boolean, invalidLocationMetadata?: boolean, platform?: "ios"|"android", logoutFailure?: boolean, multipleSites?: boolean, siteList?: () => Array<typeof site>, intervalCounts?: Record<string,number>, faviconFailure?: boolean, faviconFormat?: "png" | "svg" | "ico", emptySites?: boolean, avatarMode?: "refresh" | "expired" | "failed" | "invalid" | "oversized" | "conversion" | "conversion-throw" | "octet-stream", failFirstWrite?: boolean, account?: import("../src/types").Account, systemTheme?: "light" | "dark", storedTheme?: string, storageFailure?: boolean, readFailure?: boolean, holdWrites?: boolean, trafficProfile?: "detailed" | "aggregate", trend?: (siteID: string, interval: string) => TrendPoint[], recentVisits?: import("../src/types").VisitLogEntry[], dashboardFailure?: boolean, rejectLogin?: boolean, sitesFailure?: boolean, deferDashboard?: boolean, deferSites?: boolean, portfolioFailure?: boolean, deferPortfolio?: boolean }} options
- * @param {(app: { signIn: (waitFor?: "idle" | "heldResponse") => Promise<void>, startPendingSignIn: () => Promise<void>, completeSignIn: () => Promise<void>, expectSignInPending: () => void, press: (label: string, waitFor?: "idle" | "heldResponse", touch?: {locationX:number,locationY:number}) => Promise<void>, refresh: () => Promise<void>, release: () => Promise<void>, expectSignedIn: () => void, text: () => string, requests: string[], requestURLs: string[], buttonLabels: () => string[], accessibleLabels: () => string[], openedURLs: string[], linkStyle: (label: string) => { fontSize: number; minHeight: number }, mapGeometry: () => {width:number|string,aspectRatio:number,centered:boolean}, mapMarkerSizes: () => number[], layoutMap: (width:number) => Promise<void>, failLocationMap: () => Promise<void>, locationMap: () => {uri:string,svg:string,label:string,aspectRatio:number}|null, homeIcon: () => number | undefined, statisticsBesideAvatar: () => boolean, layoutStatisticsTotals: (summaryWidth: number, valueWidth: number) => Promise<string>, statisticsSiteDirection: (label: string) => string, synchronizeStatistics: () => Promise<void>, type: (label:string,value:string) => Promise<void>, inputValue: (label:string) => string|null, expanded: (label:string) => boolean, keyboardDismissals: () => number, lastInterval: () => string, background: () => string, selected: (label:string) => boolean, storedTheme: () => string | undefined, system: (scheme: "light" | "dark", foreground?: boolean) => Promise<void>, remount: () => Promise<void>, recoverPhoto: () => void, holdNextPhoto: () => void, releasePhoto: () => Promise<void>, recoverStorage: () => void, releaseWrite: () => Promise<void>, trend: () => string[][], graph: () => {yLabel:string, topMargin:number, plotHeight:number, dateMargin:number, segments: import("react-test-renderer").ReactTestInstance[], points: import("react-test-renderer").ReactTestInstance[]}, layoutGraph: (width:number) => Promise<void>, bar: (label:string) => {value:string,width:string}|null, waitFor: (predicate: () => boolean) => Promise<void>, imageUris: () => string[], siteIcon: (label: string) => string | null, siteIconDecorative: (label: string) => boolean, siteIconError: (label: string) => Promise<void>, siteFilterInline: () => boolean, avatarEvent: (event: "load" | "error") => Promise<void>, avatarCallback: (event: "load" | "error") => () => void, setAccount: (account: import("../src/types").Account) => void, back: () => Promise<void>, buttonText: (label:string) => string, buttonValue: (label:string) => string | undefined, focused: () => string, nativeAppearance: () => string, statusBarStyle: () => string } & SiteStripHarness) => Promise<void>} check
+ * @param {{ initialSession: boolean, portfolioReport?: StatisticsFixture, fontScale?: number, direction?: "ltr" | "rtl", locationReport?: LocationReportFixture, uniqueTraffic?: boolean, invalidLocationMetadata?: boolean, platform?: "ios"|"android", logoutFailure?: boolean, multipleSites?: boolean, siteList?: () => Array<typeof site>, intervalCounts?: Record<string,number>, faviconFailure?: boolean, faviconFormat?: "png" | "svg" | "ico", emptySites?: boolean, avatarMode?: "refresh" | "expired" | "failed" | "invalid" | "oversized" | "conversion" | "conversion-throw" | "octet-stream", failFirstWrite?: boolean, account?: import("../src/types").Account, systemTheme?: "light" | "dark", storedTheme?: string, storageFailure?: boolean, readFailure?: boolean, holdWrites?: boolean, trafficProfile?: "detailed" | "aggregate", trend?: (siteID: string, interval: string) => TrendPoint[], recentVisits?: import("../src/types").VisitLogEntry[], dashboardFailure?: boolean, rejectLogin?: boolean, sitesFailure?: boolean, deferDashboard?: boolean, deferSites?: boolean, portfolioFailure?: boolean, deferPortfolio?: boolean, topPages?: Array<{ path: string, url: string | null }>, browserFailure?: () => boolean }} options
+ * @param {(app: { signIn: (waitFor?: "idle" | "heldResponse") => Promise<void>, startPendingSignIn: () => Promise<void>, completeSignIn: () => Promise<void>, expectSignInPending: () => void, press: (label: string, waitFor?: "idle" | "heldResponse", touch?: {locationX:number,locationY:number}) => Promise<void>, refresh: () => Promise<void>, release: () => Promise<void>, expectSignedIn: () => void, text: () => string, requests: string[], requestURLs: string[], buttonLabels: () => string[], accessibleLabels: () => string[], openedURLs: string[], pressLink: (label: string) => Promise<void>, linkStyle: (label: string) => { fontSize: number; minHeight: number }, mapGeometry: () => {width:number|string,aspectRatio:number,centered:boolean}, mapMarkerSizes: () => number[], layoutMap: (width:number) => Promise<void>, failLocationMap: () => Promise<void>, locationMap: () => {uri:string,svg:string,label:string,aspectRatio:number}|null, homeIcon: () => number | undefined, statisticsBesideAvatar: () => boolean, layoutStatisticsTotals: (summaryWidth: number, valueWidth: number) => Promise<string>, statisticsSiteDirection: (label: string) => string, synchronizeStatistics: () => Promise<void>, type: (label:string,value:string) => Promise<void>, inputValue: (label:string) => string|null, expanded: (label:string) => boolean, keyboardDismissals: () => number, lastInterval: () => string, background: () => string, selected: (label:string) => boolean, storedTheme: () => string | undefined, system: (scheme: "light" | "dark", foreground?: boolean) => Promise<void>, remount: () => Promise<void>, recoverPhoto: () => void, holdNextPhoto: () => void, releasePhoto: () => Promise<void>, recoverStorage: () => void, releaseWrite: () => Promise<void>, trend: () => string[][], graph: () => {yLabel:string, topMargin:number, plotHeight:number, dateMargin:number, segments: import("react-test-renderer").ReactTestInstance[], points: import("react-test-renderer").ReactTestInstance[]}, layoutGraph: (width:number) => Promise<void>, bar: (label:string) => {value:string,width:string}|null, waitFor: (predicate: () => boolean) => Promise<void>, imageUris: () => string[], siteIcon: (label: string) => string | null, siteIconDecorative: (label: string) => boolean, siteIconError: (label: string) => Promise<void>, siteFilterInline: () => boolean, avatarEvent: (event: "load" | "error") => Promise<void>, avatarCallback: (event: "load" | "error") => () => void, setAccount: (account: import("../src/types").Account) => void, back: () => Promise<void>, buttonText: (label:string) => string, buttonValue: (label:string) => string | undefined, focused: () => string, nativeAppearance: () => string, statusBarStyle: () => string } & SiteStripHarness) => Promise<void>} check
  */
 async function scenario(name, options, check) {
   let authenticated = options.initialSession;
@@ -1372,7 +1424,7 @@ async function scenario(name, options, check) {
   let allocatedImageBlobs = 0;
   let closedImageBlobs = 0;
   /** @type {Device} */
-  const device = { direction: options.direction ?? "ltr", fontScale: options.fontScale ?? 1, storage: new Map(), scheme: options.systemTheme ?? "light", listeners: new Set(), foreground: new Set(), readFailure: options.readFailure ?? false, writeFailure: options.storageFailure ?? false, holdWrites: options.holdWrites ?? false, pendingWrites: [], failFirstWrite: options.failFirstWrite ?? false, writeCount: 0, back: new Set(), platform:options.platform ?? "ios", tags:new Map(), focused:[], nativeOverride: null, keyboardDismissals: 0, appState: "active", openedURLs: [], imageReadFailure: avatarMode === "conversion" ? "callback" : avatarMode === "conversion-throw" ? "throw" : "none" };
+  const device = { direction: options.direction ?? "ltr", fontScale: options.fontScale ?? 1, storage: new Map(), scheme: options.systemTheme ?? "light", listeners: new Set(), foreground: new Set(), readFailure: options.readFailure ?? false, writeFailure: options.storageFailure ?? false, holdWrites: options.holdWrites ?? false, pendingWrites: [], failFirstWrite: options.failFirstWrite ?? false, writeCount: 0, back: new Set(), platform:options.platform ?? "ios", tags:new Map(), focused:[], nativeOverride: null, keyboardDismissals: 0, appState: "active", openedURLs: [], browserFailure: options.browserFailure ?? (() => false), imageReadFailure: avatarMode === "conversion" ? "callback" : avatarMode === "conversion-throw" ? "throw" : "none" };
   if (options.storedTheme !== undefined) device.storage.set("loopaware.mobile.theme", options.storedTheme);
   const visibleSite = { ...site, traffic_profile: options.trafficProfile ?? "aggregate" };
   /** @type {string[]} */
@@ -1496,7 +1548,7 @@ async function scenario(name, options, check) {
         } else if (/\/visits\/(attribution|engagement|devices|locations)$/.test(path) || (options.dashboardFailure && path.endsWith("/visits/stats"))) {
           status = 409; payload = { error: "metric_unavailable", traffic_profile: "aggregate" };
         } else if (path.endsWith("/visits/stats")) {
-          payload = { site_id: path.split("/")[3], interval, traffic_profile: visibleSite.traffic_profile, visit_count: visitCount, unique_visitor_count: options.trafficProfile === "detailed" ? options.intervalCounts ? visitCount : 8 : null, top_pages: options.uniqueTraffic ? ranked("path","/reach","/busy") : options.intervalCounts ? [{path:`/page-${interval}`,visit_count:visitCount,unique_visitor_count:visitCount}] : null, recent_visits: options.recentVisits ?? null };
+          payload = { site_id: path.split("/")[3], interval, traffic_profile: visibleSite.traffic_profile, visit_count: visitCount, unique_visitor_count: options.trafficProfile === "detailed" ? options.intervalCounts ? visitCount : 8 : null, top_pages: options.topPages ? options.topPages.map(page => ({ ...page, visit_count: 4, unique_visitor_count: 2 })) : options.uniqueTraffic ? ranked("path","/reach","/busy") : options.intervalCounts ? [{path:`/page-${interval}`,visit_count:visitCount,unique_visitor_count:visitCount}] : null, recent_visits: options.recentVisits ?? null };
         } else if (path.endsWith("/visits/trend")) {
           payload = { site_id: path.split("/")[3], interval, trend: options.trend ? options.trend(path.split("/")[3], interval) : [] };
         } else {
@@ -1578,6 +1630,12 @@ async function scenario(name, options, check) {
       text, requests, requestURLs, buttonLabels: () => tree().root.findAll(node => String(node.type) === "Pressable").map(node => node.props.accessibilityLabel ?? textContent(node.props.children)),
       accessibleLabels: () => tree().root.findAll(node => String(node.type) === "View" && node.props.accessible).map(node => node.props.accessibilityLabel),
       openedURLs: device.openedURLs,
+      async pressLink(label) {
+        const link = tree().root.findAll(node => String(node.type) === "Pressable" && node.props.accessibilityRole === "link" && node.props.accessibilityLabel === label)[0];
+        assert(link, `${name}: link ${label}`);
+        await act(async () => { link.props.onPress(); });
+        await settle();
+      },
       linkStyle(label) {
         const link = findButton(label);
         assert.equal(link?.props.accessibilityRole, "link");
@@ -1717,7 +1775,7 @@ async function scenario(name, options, check) {
         return { topMargin: plot.parent.parent.props.style.marginTop, plotHeight: plot.props.style.height, dateMargin: plot.parent.findAll(node => String(node.type) === "View" && typeof node.props.style?.marginTop === "number")[0].props.style.marginTop, yLabel: graph.props.accessibilityLabel, segments: graph.findAll(node => String(node.type) === "View" && node.props.testID === "trend-line-segment"), points: graph.findAll(node => String(node.type) === "View" && node.props.testID === "trend-point") };
       },
       bar(label) {
-        const row = tree().root.findAll(node => String(node.type) === "View" && node.props.accessibilityLabel === label)[0];
+        const row = tree().root.findAll(node => ["View", "Pressable"].includes(String(node.type)) && node.props.accessibilityLabel === label)[0];
         if (!row) return null;
         const fill = row.findAll(node => String(node.type) === "View" && Array.isArray(node.props.style) && node.props.style.some((/** @type {{width?:string}} */ style) => typeof style?.width === "string"))[0];
         return { value: row.props.accessibilityValue.text, width: fill?.props.style.find((/** @type {{width?:string}} */ style) => typeof style?.width === "string").width };
@@ -1811,7 +1869,7 @@ function textContent(node) {
   return textContent(element.children ?? element.props?.children);
 }
 
-/** @typedef {{direction:"ltr"|"rtl",fontScale:number,storage: Map<string,string>, scheme: "light"|"dark", listeners: Set<()=>void>, foreground: Set<()=>void>, readFailure:boolean,writeFailure:boolean,holdWrites:boolean,pendingWrites:Array<()=>void>,failFirstWrite:boolean,writeCount:number,back:Set<()=>boolean>,platform:"ios"|"android",tags:Map<number,string>,focused:string[], nativeOverride:"light"|"dark"|null,keyboardDismissals:number,appState:"active"|"background",openedURLs:string[],imageReadFailure:"none"|"callback"|"throw"}} Device */
+/** @typedef {{direction:"ltr"|"rtl",fontScale:number,storage: Map<string,string>, scheme: "light"|"dark", listeners: Set<()=>void>, foreground: Set<()=>void>, readFailure:boolean,writeFailure:boolean,holdWrites:boolean,pendingWrites:Array<()=>void>,failFirstWrite:boolean,writeCount:number,back:Set<()=>boolean>,platform:"ios"|"android",tags:Map<number,string>,focused:string[], nativeOverride:"light"|"dark"|null,keyboardDismissals:number,appState:"active"|"background",openedURLs:string[],browserFailure:()=>boolean,imageReadFailure:"none"|"callback"|"throw"}} Device */
 /** @param {string} origin @param {typeof fetch} fetcher @param {() => Promise<unknown>} prompt @param {Device} device */
 function loadApp(origin, fetcher, prompt, device) {
   let assetLoadCount = 0;
@@ -1841,7 +1899,7 @@ function loadApp(origin, fetcher, prompt, device) {
     "react-native": { ...Object.fromEntries(nativeComponents.map(name => [name, name])), Platform: { OS: device.platform }, I18nManager: { isRTL: device.direction === "rtl" }, useWindowDimensions: () => ({ width: 375, height: 667, scale: 2, fontScale: device.fontScale }), Keyboard: {dismiss(){device.keyboardDismissals++;}},
       AccessibilityInfo: { setAccessibilityFocus: (/** @type {number} */ tag) => { const label=device.tags.get(tag); assert(label); device.focused.push(label); } },
       findNodeHandle: (/** @type {{tag:number}|null} */ node) => node?.tag ?? null,
-      Linking: { async openURL(/** @type {string} */ url) { device.openedURLs.push(url); } },
+      Linking: { async openURL(/** @type {string} */ url) { if (device.browserFailure()) throw new Error("controlled-browser-failure"); device.openedURLs.push(url); } },
       Modal: NativeModal,
       BackHandler: { addEventListener: (/** @type {string} */ name, /** @type {()=>boolean} */ callback) => {device.back.add(callback); return {remove(){device.back.delete(callback);}};} },
       Appearance: { getColorScheme: () => device.nativeOverride ?? device.scheme, setColorScheme: (/** @type {"light"|"dark"|"unspecified"} */ value) => {device.nativeOverride=value === "unspecified" ? null : value; for (const notify of device.listeners) notify();}, addChangeListener: (/** @type {()=>void} */ notify) => { device.listeners.add(notify); return {remove(){ device.listeners.delete(notify); }}; } },

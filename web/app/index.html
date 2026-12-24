@@ -2107,6 +2107,7 @@
         var trafficIntervalOneDayValue = '1day';
         var trafficIntervalSevenDaysValue = '7days';
         var trafficIntervalThirtyDaysValue = '30days';
+        var reportTrafficIntervals = { 1: trafficIntervalOneDayValue, 7: trafficIntervalSevenDaysValue, 30: trafficIntervalThirtyDaysValue };
         var trafficIntervalValues = [trafficIntervalOneDayValue, trafficIntervalSevenDaysValue, trafficIntervalThirtyDaysValue, trafficIntervalAllValue];
         var reportSiteAscending = 'ascending';
         var reportSiteDescending = 'descending';
@@ -2160,6 +2161,7 @@
         var allSitesTrafficReportAutosavePending = false;
         var allSitesTrafficReportAutosaveRequest = null;
         var allSitesTrafficPreviewRequest = null;
+        var reportSiteOpenVersion = 0;
         var allSitesTrafficLoadingMessage = 'Loading report…';
         var defaultGlobalTrafficReportId = 'all-sites-traffic';
         var dashboardViewSite = 'site';
@@ -6111,7 +6113,12 @@
             var rankElement = document.createElement('span');
             rankElement.className = 'path-row__rank small text-muted';
             rankElement.textContent = (index + 1).toString();
-            var labelElement = document.createElement('div');
+            var labelElement = document.createElement(entry.url ? 'a' : 'div');
+            if (entry.url) {
+              labelElement.href = entry.url;
+              labelElement.target = '_blank';
+              labelElement.rel = 'noopener noreferrer';
+            }
             labelElement.className = 'path-row__label small';
             labelElement.textContent = path;
             labelElement.title = path;
@@ -7424,7 +7431,15 @@
           items.forEach(function(site) {
             var row = document.createElement('tr');
             var nameCell = document.createElement('td');
-            nameCell.textContent = site.site_name || site.site_id || '';
+            var openButton = document.createElement('button');
+            openButton.type = 'button';
+            openButton.className = 'btn btn-link p-0 text-start text-break';
+            openButton.textContent = site.site_name || site.site_id || '';
+            openButton.title = 'Open site traffic';
+            openButton.addEventListener('click', function() {
+              openReportSite(site.site_id, state.portfolioTrafficReport.days);
+            });
+            nameCell.appendChild(openButton);
             var visitCell = document.createElement('td');
             visitCell.className = 'text-end';
             visitCell.textContent = String(Number(site.visit_count) || 0);
@@ -7473,10 +7488,70 @@
 
 
         function returnToSiteDashboard() {
+          reportSiteOpenVersion += 1;
           return flushAllSitesTrafficReportAutosave().then(function() {
             setDashboardView(dashboardViewSite);
             loadVisitStats();
             loadTrafficReportSchedule();
+          });
+        }
+
+        function ensureReportSiteLoaded(siteId) {
+          var matchesSite = function(site) { return site.id === siteId; };
+          if (state.sites.some(matchesSite)) {
+            return Promise.resolve();
+          }
+          // Report rows are current, while the site list can predate a site that was added elsewhere.
+          return fetchJSON(apiSitesEndpoint).then(function(payload) {
+            var site = payload.sites.find(matchesSite);
+            if (!site) {
+              throw new Error('Site access is no longer available.');
+            }
+            if (!state.sites.some(matchesSite)) {
+              state.sites.unshift(site);
+            }
+          });
+        }
+
+        function showReportSite(siteId, days) {
+          state.trafficInterval = reportTrafficIntervals[days];
+          setDashboardView(dashboardViewSite);
+          if (siteId === state.selectedSiteId) {
+            // The selected site keeps its unsaved form edits.
+            loadVisitStats();
+            loadTrafficReportSchedule();
+          } else {
+            cancelAutoSave();
+            clearValidationFeedback();
+            selectDashboardSite(siteId);
+            state.selectedSentryIssueId = '';
+            if (getFilteredSites().some(function(site) { return site.id === siteId; })) {
+              renderSites({ revealSelection: true });
+            } else {
+              hideSiteSearch();
+            }
+          }
+          setDashboardSection(dashboardSectionDefaultKey);
+          dashboardSectionTabTraffic.focus();
+        }
+
+        function openReportSite(siteId, days) {
+          // A later row or the Dashboard button replaces a pending open.
+          reportSiteOpenVersion += 1;
+          var openVersion = reportSiteOpenVersion;
+          ensureReportSiteLoaded(siteId).then(function() {
+            return flushAllSitesTrafficReportAutosave().then(function() {
+              if (openVersion === reportSiteOpenVersion) {
+                showReportSite(siteId, days);
+              }
+            }, function() {
+              // The report stays open and shows the failed schedule write.
+              return null;
+            });
+          }, function(error) {
+            if (openVersion === reportSiteOpenVersion) {
+              showAllSitesTrafficStatus(error.message || statusMessages.load_failed || '');
+            }
           });
         }
 
@@ -9582,11 +9657,17 @@
         }).then(function(payload) {
           var shouldKeepValidationFeedback = saveMode === saveModeAuto && !isSiteFormValidForAutosave();
           var index = state.sites.findIndex(function(item) { return item.id === payload.id; });
+          var originsChanged = index >= 0 && (state.sites[index].allowed_origin !== payload.allowed_origin ||
+            state.sites[index].traffic_allowed_origins !== payload.traffic_allowed_origins);
           if (index >= 0) {
             state.sites[index] = payload;
           }
           var renderOptions = saveMode === saveModeAuto ? { skipFormPopulate: true, skipDataRefresh: true } : null;
           renderSites(renderOptions);
+          if (renderOptions && originsChanged && payload.id === state.selectedSiteId) {
+            // Page links exist only for addresses at the allowed origins.
+            loadVisitStats();
+          }
           if (shouldKeepValidationFeedback) {
             validateSiteForm(validationFocusModeSilent);
           } else {

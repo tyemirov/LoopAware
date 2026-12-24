@@ -86,6 +86,11 @@ The site table opens with the highest visit counts first. Select `Visitors`, `Vi
 Select the active heading again to reverse the order. Its arrow shows the direction.
 The report keeps the sort when you change the date range, switch reports, or return from the dashboard.
 
+Select a site name to open that site on the Traffic tab with the report's date range.
+The automatic schedule write completes before the site opens. If the write fails, the report stays open and shows the error.
+The site search clears when it hides the opened site.
+The site that is already selected keeps its unsaved edits.
+
 The preview plots the full daily trend with Date (UTC) and count axes and a Visits/Unique legend.
 Visits combines detailed page views and daily request counts. Unique sums the recorded unique visitor counts for the selected sites.
 Daily-count sites contribute zero unique visitors to report totals, daily trends, and site rows because they store no visitor identifiers.
@@ -111,7 +116,7 @@ When larger text needs more room, each site row stacks its name and counts to us
 Tap the `Visitors`, `Visits`, or `Sites` summary card to sort the site rows. Tap the active card again to reverse the order.
 The arrow shows the active sort direction. Statistics keeps the sort after date-range changes and when you return to the screen during the same sign-in session.
 
-Select a site row to open that site's overview. The traffic interval remains selected.
+Select a site row to open that site's overview. The site opens with the date range selected in Statistics.
 Select the Bootstrap house icon left of the avatar to open the previous site and tab.
 Daily-count sites show accepted requests and do not collect visitor identifiers.
 Detailed sites retain their own unique visitor counts in mixed reports.
@@ -140,6 +145,13 @@ The selected interval applies to all traffic panels and remains selected after a
 `7d` includes the current UTC day and the preceding six UTC days.
 Aggregate sites show daily request counts. Their unique visitor, engagement, device, and location metrics remain unavailable.
 
+## Page links
+
+Select a page under `Pages` on web or `Top pages` on mobile to open it. Web opens a new tab.
+The link opens the address of the latest visit to that page in the selected interval, without its query.
+The address must be at an `http` or `https` origin in the site's allowed or traffic origins.
+A page without such an address appears as plain text. This includes a page whose recorded address exceeds the storage limit.
+
 ## Location maps
 
 Web and mobile use the same Natural Earth world geography and equirectangular projection.
@@ -163,6 +175,9 @@ The map uses local assets and does not request external map tiles.
 The overview traffic card and detailed Traffic panels use unique visitors as their primary count.
 Top pages, sources, and devices use that count for values, bar lengths, and rank.
 Locations use that count for bubble size and rank.
+
+Select a page under `Top pages` to open it in the browser. [Page links](#page-links) describes the address.
+When the browser cannot open, the section shows an error.
 
 The Trend card follows Locations and shows a chronological line graph for all returned dates.
 Its X axis shows `Date (UTC)`. Its Y axis shows `Unique visitors`.

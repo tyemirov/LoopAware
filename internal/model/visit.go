@@ -147,6 +147,12 @@ func NewSiteVisit(input SiteVisitInput) (SiteVisit, error) {
 	}, nil
 }
 
+// PageAddress returns the recorded URL without its query. It reports false when storage cut the address.
+func (visit SiteVisit) PageAddress() (string, bool) {
+	address, _, hasQuery := strings.Cut(visit.URL, "?")
+	return address, hasQuery || len(visit.URL) < visitURLMaxLength
+}
+
 func normalizedVisitLocale(value string) string {
 	tag, ok := parseVisitLocale(value)
 	if !ok {

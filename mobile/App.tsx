@@ -51,6 +51,7 @@ import type {
   Site,
   SiteDashboard,
   Subscriber,
+  TopPage,
   TrafficInterval,
   VisitTrendPoint,
 } from "./src/types";
@@ -66,6 +67,7 @@ const statisticsIntervals: Array<{ key: PortfolioTrafficDays; label: string; acc
   { key: 7, label: "7d", accessibilityLabel: "7 days" },
   { key: 1, label: "1d", accessibilityLabel: "1 day" },
 ];
+const statisticsTrafficIntervals: Record<PortfolioTrafficDays, TrafficInterval> = { 30: "30days", 7: "7days", 1: "1day" };
 type StatisticsSort = { key: "visit_count" | "unique_visitor_count" | "site_name"; direction: "ascending" | "descending" };
 type StatisticsPreferences = { days: PortfolioTrafficDays; sort: StatisticsSort };
 const defaultStatisticsPreferences: StatisticsPreferences = {
@@ -312,12 +314,13 @@ function AppContent() {
   }, [authController]);
 
   const handleSelectSite = useCallback(
-    async (site: Site) => {
+    async (site: Site, interval: TrafficInterval) => {
       setSelectedSiteId(site.id);
+      setTrafficInterval(interval);
       await SecureStore.setItemAsync(selectedSiteStorageKey, site.id).catch(() => undefined);
-      await loadSiteData(site, trafficInterval);
+      await loadSiteData(site, interval);
     },
-    [loadSiteData, trafficInterval],
+    [loadSiteData],
   );
 
   const handleSelectInterval = useCallback(
@@ -371,7 +374,7 @@ function AppContent() {
               setActiveTab("overview");
               setOverviewDestination(null);
               setSiteDashboard(null);
-              void handleSelectSite(site);
+              void handleSelectSite(site, statisticsTrafficIntervals[statisticsPreferences.days]);
             }} />
         ) : (
           <ScrollView
@@ -388,7 +391,7 @@ function AppContent() {
             }} />
             {errorMessage ? <StatusBanner message={errorMessage} /> : null}
             {theme.error ? <StatusBanner message={theme.error} /> : null}
-            {sites ? <SitesRail key={account!.email} apiClient={apiClient} sites={sites} selectedSiteId={selectedSiteId} onSelectSite={handleSelectSite} /> : null}
+            {sites ? <SitesRail key={account!.email} apiClient={apiClient} sites={sites} selectedSiteId={selectedSiteId} onSelectSite={site => void handleSelectSite(site, trafficInterval)} /> : null}
             {selectedSite ? (
               selectedSiteDashboard ? (
                 <>
@@ -751,7 +754,7 @@ function DashboardTabContent(props: {
     case "feedback":
       return <FeedbackSection messages={props.siteDashboard.messages} headingFocus={props.headingFocus} />;
     case "traffic":
-      return <TrafficSection dashboard={props.siteDashboard} interval={props.interval} onIntervalChange={props.onIntervalChange} headingFocus={props.headingFocus} />;
+      return <TrafficSection site={props.site} dashboard={props.siteDashboard} interval={props.interval} onIntervalChange={props.onIntervalChange} headingFocus={props.headingFocus} />;
     case "subscribers":
       return <SubscribersSection subscribers={props.siteDashboard.subscribers} headingFocus={props.headingFocus} />;
     case "health":
@@ -814,7 +817,7 @@ function OverviewSection(props: { dashboard: SiteDashboard; site: Site; onNaviga
   );
 }
 
-function TrafficSection(props: { dashboard: SiteDashboard; interval: TrafficInterval; onIntervalChange: (interval: TrafficInterval) => void; headingFocus: HeadingFocus }) {
+function TrafficSection(props: { site: Site; dashboard: SiteDashboard; interval: TrafficInterval; onIntervalChange: (interval: TrafficInterval) => void; headingFocus: HeadingFocus }) {
   const { styles, colors } = useAppStyles();
   const { engagement, attribution, devices, locations } = props.dashboard;
   if (engagement === null || attribution === null || devices === null || locations === null) {
@@ -841,7 +844,7 @@ function TrafficSection(props: { dashboard: SiteDashboard; interval: TrafficInte
         ]}
       />
       <Section title="Top pages">
-        <Bars items={props.dashboard.stats.top_pages} labelFor={(item) => item.path || "/"} valueFor={(item) => item.unique_visitor_count} detailFor={item => `${formatCount(item.visit_count)} page views`} />
+        <TopPages key={props.site.id} pages={props.dashboard.stats.top_pages} />
       </Section>
       <Section title="Attribution">
         <Bars items={attribution.sources} labelFor={(item) => item.value || "Direct"} valueFor={(item) => item.unique_visitor_count} detailFor={item => `${formatCount(item.visit_count)} page views`} />
@@ -857,6 +860,25 @@ function TrafficSection(props: { dashboard: SiteDashboard; interval: TrafficInte
       </Section>
     </View>
   );
+}
+
+function TopPages({ pages }: { pages: TopPage[] }) {
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+
+  async function openPage(path: string, url: string) {
+    try {
+      await Linking.openURL(url);
+      setFailedPath(null);
+    } catch {
+      setFailedPath(path);
+    }
+  }
+
+  return <>
+    {failedPath === null ? null : <StatusBanner message={`Could not open ${failedPath} in the browser.`} />}
+    <Bars items={pages} labelFor={page => page.path} valueFor={page => page.unique_visitor_count} detailFor={page => `${formatCount(page.visit_count)} page views`}
+      onOpenFor={({ path, url }) => url ? () => void openPage(path, url) : undefined} />
+  </>;
 }
 
 const locationMapTouchSize = 44;
@@ -1435,7 +1457,7 @@ function TrendGraph(props: { trend: VisitTrendPoint[]; measure: TrafficMeasure }
   );
 }
 
-function Bars<T>(props: { items: T[]; labelFor: (item: T) => string; valueFor: (item: T) => number; detailFor: (item: T) => string }) {
+function Bars<T>(props: { items: T[]; labelFor: (item: T) => string; valueFor: (item: T) => number; detailFor: (item: T) => string; onOpenFor?: (item: T) => (() => void) | undefined }) {
   if (!props.items.length) {
     return <EmptyInline text="No data yet." />;
   }
@@ -1443,7 +1465,7 @@ function Bars<T>(props: { items: T[]; labelFor: (item: T) => string; valueFor: (
   return (
     <>
       {props.items.map((item, index) => (
-        <DataBar key={`${props.labelFor(item)}-${index}`} label={props.labelFor(item)} value={props.valueFor(item)} maxValue={maxValue} measure="unique_visitors" detail={props.detailFor(item)} />
+        <DataBar key={`${props.labelFor(item)}-${index}`} label={props.labelFor(item)} value={props.valueFor(item)} maxValue={maxValue} measure="unique_visitors" detail={props.detailFor(item)} onOpen={props.onOpenFor?.(item)} />
       ))}
     </>
   );
@@ -1514,25 +1536,28 @@ function ListItem(props: { title: string; meta?: string; detail?: string; right?
   );
 }
 
-function DataBar(props: { label: string; value: number; maxValue: number; measure: TrafficMeasure; detail?: string }) {
-  const { styles, colors } = useAppStyles();
+function DataBar(props: { label: string; value: number; maxValue: number; measure: TrafficMeasure; detail?: string; onOpen?: () => void }) {
+  const { styles } = useAppStyles();
   const widthPercentage = `${Math.round((props.value / props.maxValue) * 100)}%` as DimensionValue;
   const unit = props.measure === "unique_visitors" ? "unique visitors" : "requests";
-  return (
-    <View style={styles.dataBarRow} accessible accessibilityLabel={props.label}
-      accessibilityValue={{ text: `${formatCount(props.value)} ${unit}${props.detail ? `, ${props.detail}` : ""}` }}>
-      <View style={styles.dataBarHeader}>
-        <Text style={styles.dataBarLabel} numberOfLines={1}>
-          {compactText(props.label)}
-        </Text>
-        <Text style={styles.dataBarValue}>{formatCount(props.value)} {props.measure === "unique_visitors" ? "unique" : "requests"}</Text>
-      </View>
-      <View style={styles.dataBarTrack}>
-        <View style={[styles.dataBarFill, { width: widthPercentage }]} />
-      </View>
-      {props.detail ? <Text style={styles.dataBarDetail}>{props.detail}</Text> : null}
+  const accessibilityValue = { text: `${formatCount(props.value)} ${unit}${props.detail ? `, ${props.detail}` : ""}` };
+  const contents = <>
+    <View style={styles.dataBarHeader}>
+      <Text style={[styles.dataBarLabel, props.onOpen && styles.dataBarLinkLabel]} numberOfLines={1}>
+        {compactText(props.label)}
+      </Text>
+      <Text style={styles.dataBarValue}>{formatCount(props.value)} {props.measure === "unique_visitors" ? "unique" : "requests"}</Text>
     </View>
-  );
+    <View style={styles.dataBarTrack}>
+      <View style={[styles.dataBarFill, { width: widthPercentage }]} />
+    </View>
+    {props.detail ? <Text style={styles.dataBarDetail}>{props.detail}</Text> : null}
+  </>;
+  if (props.onOpen) {
+    return <Pressable accessibilityRole="link" accessibilityLabel={props.label} accessibilityValue={accessibilityValue}
+      accessibilityHint="Open this page in the browser" style={[styles.dataBarRow, styles.dataBarLink]} onPress={props.onOpen}>{contents}</Pressable>;
+  }
+  return <View style={styles.dataBarRow} accessible accessibilityLabel={props.label} accessibilityValue={accessibilityValue}>{contents}</View>;
 }
 
 function SegmentedControl<T extends string | number>(props: {
@@ -2139,6 +2164,8 @@ function createStyles(colors: ThemeColors) { return StyleSheet.create({
   dataBarRow: {
     gap: 6,
   },
+  dataBarLink: { minHeight: 48 },
+  dataBarLinkLabel: { textDecorationLine: "underline" },
   dataBarHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
