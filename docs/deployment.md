@@ -30,6 +30,12 @@ Keep each `binding` value unchanged. FWD uses it to identify existing deliveries
 
 Gateway assigns a CalVer release version, which the bundled npm package also uses. The native store versions follow the platform settings below.
 
+Check the manifest with the installed Gateway. This command changes no file, host, or provider state:
+
+```bash
+make validate
+```
+
 Run the complete lifecycle from the clean, synchronized default branch:
 
 ```bash

@@ -2,14 +2,14 @@
 
 ## Scope
 
-Docker and container guidance for this repository. Use this guide only when Dockerfiles, Compose files, container images, or container deployment manifests are present.
+Docker and container guidance for this repository. Use this guide only when Dockerfiles, Compose files, or container images are present.
 
 ## Rules
 
 - Containers run as `root` unless the repo has a current explicit requirement otherwise.
 - Prefer multi-stage Dockerfiles.
 - Copy only necessary runtime artifacts into final images.
-- Keep environment configuration centralized in documented env files or deployment manifests.
+- Keep environment configuration centralized in documented env files or deployment configuration.
 - Do not bake secrets into images.
 - Development images must exercise current unmerged source when used for validation.
 - Production images must document their base image and publish path.
@@ -19,29 +19,18 @@ Docker and container guidance for this repository. Use this guide only when Dock
 
 - Treat local orchestration and production orchestration as different contracts.
 - MPR Lab has no current plan to put these contracts together.
-- Use the current versionless selected manifest contract for production.
-- Reject a selected manifest that contains `schema_version`.
-- Apply the Selected Manifest Contract and Single Manifest Authority sections in `.mprlab/AGENTS.DEPLOYMENT.md`.
-- Extend the same versionless schema under those rules.
-- Keep app-owned local orchestration during a versionless selected-manifest cutover.
+- For production, apply the Deployment Tool section in `.mprlab/AGENTS.DEPLOYMENT.md`.
 - Keep local Compose files, configuration, scripts, `make up`, `make down`, and local tests during a production contract change.
 - A local topology can be different from the production topology.
-- Keep local orchestration files outside `.mprlab/deploy/`.
-- Do not use local orchestration files as production lifecycle inputs.
-- For a deployable application, use `.mprlab/deploy/resources.yml` as the only
-  tracked production deployment file.
-- Use only the optional environment source selected by the manifest. Keep that private input outside source control.
-- A container can create a GitHub Pages artifact. The container does not own the public website hostname.
-- Publish the container output through `publications.github_pages.sites[]`.
-- Keep each `caddy_route` on a hostname that differs from the GitHub Pages domain.
+- Keep local orchestration files separate from the production deployment configuration. Do not use them as production inputs.
+- Apply [Static Website Hosting](AGENTS.DEPLOYMENT.md#static-website-hosting) when you select hostnames for public routes.
 
 ## Validation
 
-- Apply the proportional test sequence in `.mprlab/POLICY.md`. Use integration tests for the changed public contract.
-- Use dependency injection for integration scenarios that are difficult to reproduce.
-- Keep the product logic under test real.
+- Apply the test pyramid in `.mprlab/POLICY.md`.
+- Write the required integration tests for service code that runs behind a container boundary. Use build and structural checks for Dockerfile and Compose edits.
 - Use `.mprlab/POLICY.md` for validation.
 - During the change, run the smallest container target that validates the changed contract.
 - Build the image locally when Dockerfile changes affect runtime behavior.
-- Run the service or container smoke test when available.
+- Select a service or container smoke test when the task needs runtime evidence.
 - Confirm exposed ports, health checks, volumes, and env variables match the documented deployment contract.

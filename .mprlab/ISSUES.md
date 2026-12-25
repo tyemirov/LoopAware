@@ -4113,6 +4113,16 @@ Pull request delivery remains separate.
 
 ## Improvements
 
+- [x] [I086] (P1) Meet the Governor application structure and refresh the shared guides.
+  Goal: The root Make targets, the pull-request unit workflow, and the shared guides follow the current Governor contract.
+  Evidence: The Governor check failed before the 26.1224.224551 deployment. `make validate` was missing, `make test` ran the integration suite, no workflow ran `make test`, and 14 managed files differed from the templates.
+  Requirements: Check the manifest through the installed Gateway. Run the Go and mobile unit suites without Docker or secrets. Keep the LoopAware deployment rules in the deployment guide. Leave `.github/workflows/ci.yml` unchanged, as the operator decided.
+  Validation: The lifecycle entrypoint test failed before `validate` existed and now passes. `make test`, `make validate`, `make mobile-check`, and `make github-workflow-check` pass.
+  Resolution: `validate`, `test-mobile-unit`, and `.github/workflows/unit-tests.yml` are new. `make test` runs unit suites, and `make ci` keeps its integration coverage. `.mprlab/POLICY.REPOSITORY.md` holds the LoopAware deployment rules below `Deployment Tool`.
+  The Governor check keeps one error: `ci.yml` runs full CI outside delivery. I083 tracks the gormigrate warning.
+  Review: An independent review found no blocking defects. The workflow cache paths, the duplicate mobile command, and the missing `ci.yml` note are corrected.
+  Changed files include `Makefile`, `.github/workflows/unit-tests.yml`, `tests/lifecycle-entrypoint.test.mjs`, `AGENTS.md`, the `.mprlab/` guides, `CONTRIBUTING.md`, `docs/development.md`, `docs/deployment.md`, and this tracker.
+
 - [x] [I085] (P1) Open a site from the all-sites report with the selected date range.
   Goal: A site opened from the all-sites report shows the same time interval as the report, on web and mobile.
   Evidence: With `7d` selected in mobile Statistics, a site row opened the site with the interval last used on its Traffic tab. Web report rows did not open sites.

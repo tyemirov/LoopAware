@@ -21,7 +21,10 @@ make test
 The Go suite uses table-driven tests and fast in-memory SQLite fixtures.
 The integration suite exercises public APIs and browser behavior.
 
-`make test` runs the Playwright integration suite against `tests/docker-compose.yml`, with test-owned env fixtures under
+`make test` runs the Go suite and the mobile unit suites. It needs no secrets, Docker, or live services.
+GitHub runs this target for each pull request and each push to `master` in the `Unit tests` workflow.
+
+`make test-integration` runs the Playwright integration suite against `tests/docker-compose.yml`, with test-owned env fixtures under
 `tests/configs/`. That stack builds the API image, serves `web/` via gHTTP, and exercises both UI and `/api/*` flows.
 The integration stack pulls public Pingwin and gHTTP images from GHCR without registry credentials.
 The stack runs no TAuth service. Browser tests simulate the TAuth endpoints, and API tests sign session cookies with the test signing key.
@@ -39,7 +42,7 @@ An invalid prefix stops the runner before Docker operations.
 
 The runner does not select another subnet after a collision.
 
-Use `make test-unit` for Go-only tests and `make test-integration-api` to focus on API specs. Playwright artifacts
+Use `make test-unit` for Go-only tests, `make test-mobile-unit` for the mobile suites, and `make test-integration-api` to focus on API specs. Playwright artifacts
 (traces, screenshots, videos) land under `tests/test-results/` on failure. The integration runner tears its compose
 project down on exit, including failures and signal exits.
 

@@ -1,6 +1,8 @@
 # Repository Policy Sections
 
-## Selected Manifest Contract
+## Deployment Tool
+
+### Selected Manifest Contract
 
 Apply this section when the task changes or validates a selected application manifest.
 
@@ -17,7 +19,7 @@ Apply this section when the task changes or validates a selected application man
 - Add a declaration kind only with one closed shape.
 - Reject unknown fields and `schema_version`.
 
-### Current iOS Baseline
+#### Current iOS Baseline
 
 The operator selected a fresh iOS contract on September 10, 2026.
 Previous iOS adapter acceptance does not constrain this contract.
@@ -31,21 +33,7 @@ Previous iOS adapter acceptance does not constrain this contract.
 
 This baseline does not authorize removal of stored releases, credentials, or deployment state.
 
-## Static Website Hosting
-
-Apply this section to deployment or publication work for a browser frontend.
-
-- Use GitHub Pages as the production host for each deployable browser frontend.
-- Declare the browser frontend with a `targets.github_pages.sites[]` declaration in `.mprlab/deploy/resources.yml`.
-- Use `gh-pages` as the publication branch.
-- The GitHub Pages repository can differ from the application repository.
-- Keep API and service routes on hostnames that differ from the website hostname.
-- Reserve the GitHub Pages domain and its `www` hostname for GitHub Pages.
-- Treat a container as an artifact source only when its static output goes to GitHub Pages.
-- Verify publication through the public website and `/.mprlab-release.json`.
-- Run the Governor check after each selected manifest change and before each release, publish, or deploy operation.
-
-## Gateway Lifecycle Execution
+### Gateway Lifecycle Execution
 
 Apply this section when the repository uses the selected-manifest lifecycle or owns Gateway infrastructure operations.
 
@@ -62,7 +50,7 @@ Apply this section when the repository uses the selected-manifest lifecycle or o
 - Keep installation, application operations, and operator-controlled production activation as separate gates.
 - Repeat the same lifecycle command after correcting a failure. Gateway owns reconciliation and local pipeline cleanup.
 
-## Manifest Environment Resolution
+### Manifest Environment Resolution
 
 Apply this section to Gateway lifecycle operations that use a selected manifest.
 
@@ -75,6 +63,46 @@ Apply this section to Gateway lifecycle operations that use a selected manifest.
 - Use the ordinary process environment for native tools and other process context. Use provider-native credential stores where the Gateway provider contract permits them.
 - Keep captured private values outside command arguments, logs, public artifacts, plans, receipts, and state documents.
 
+### Native Build Adapters
+
+Apply this section to the iOS and Android store builds.
+
+- Use `artifacts.mobile[]` and its declared build adapters. Invoke the shared Gateway builder through them.
+- Keep each adapter limited to application request construction and exit-status propagation.
+- Execute the adapters and native inputs from the selected source commit.
+- Keep provider authentication, artifact checks, submission journals, and retry decisions in Gateway.
+
+### Gateway Credential Inputs
+
+Apply this section when Gateway credentials are necessary.
+
+- Find credential references in the selected manifest and resolve them during manifest processing.
+- When a reference has no value, examine only the selected input sources.
+- Keep certificate and key artifact paths specified in the validated configuration.
+- Apply the general Credential Discovery gate in `POLICY.md` before reporting a credential blocker.
+
+### Single Manifest Authority
+
+- Use `.mprlab/deploy/resources.yml` as the only tracked production deployment file for a deployable application.
+- Run `make validate` to check that manifest with the installed Gateway.
+- Keep local orchestration outside `.mprlab/deploy/` and outside production lifecycle inputs.
+- Use only the environment source explicitly selected by the manifest for private file inputs.
+- Preserve application source validation and the Gateway-owned lifecycle boundary.
+
+## Static Website Hosting
+
+Apply this section to deployment or publication work for a browser frontend.
+
+- Use GitHub Pages as the production host for each deployable browser frontend.
+- Declare the browser frontend with a `targets.github_pages.sites[]` declaration in `.mprlab/deploy/resources.yml`.
+- Use `gh-pages` as the publication branch.
+- The GitHub Pages repository can differ from the application repository.
+- Keep API and service routes on hostnames that differ from the website hostname.
+- Reserve the GitHub Pages domain and its `www` hostname for GitHub Pages.
+- Treat a container as an artifact source only when its static output goes to GitHub Pages.
+- Verify publication through the public website and `/.mprlab-release.json`.
+- Run the Governor check after each selected manifest change and before each release, publish, or deploy operation.
+
 ## Repository Guide Requirements
 
 These guides retain repository-specific product or operational contracts.
@@ -84,5 +112,7 @@ Preserve those contracts during shared-governance updates. Apply current agent p
 
 ## Repository CI Requirements
 
-Full CI, such as `make ci`, runs only inside a delivery command that the user authorizes, normally `make deploy`, or when the user names it in the current request. Use focused checks for all other work.
+`make ci` is the complete gate. `make test` runs the Go suite and the mobile unit suites. `make test-integration` and `make test-integration-all` are complete integration suites.
+Use `LOOPAWARE_TEST_SUITE` or a focused `make test-integration-*` target to select the affected integration tests.
+`.github/workflows/ci.yml` still runs the complete gate for pull requests and pushes to `master`. On December 24, 2026, the operator deferred its removal. Governor reports this workflow as one error.
 For read-only audits, use source inspection. For documentation-only changes, run the applicable document and repository checks. For changes confined to `.mprlab/`, run the Governor consistency check and `git diff --check`, and review changed prose.

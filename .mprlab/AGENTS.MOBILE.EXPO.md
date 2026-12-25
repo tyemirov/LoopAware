@@ -13,7 +13,7 @@ Obey root `AGENTS.md`, `.mprlab/POLICY.md`, and `.mprlab/AGENTS.MOBILE.md`.
 - The release, publication, and deployment paths must not invoke Expo CLI.
 - The release, publication, and deployment paths must not invoke EAS Build, EAS Submit, or EAS Update.
 - Use `.mprlab/AGENTS.APPLE.md` for Apple release builds and distribution.
-- The Android store publisher must submit the signed prebuilt artifact directly to Google Play.
+- Submit the signed prebuilt artifact directly to Google Play.
 - A production lifecycle must not require an Expo account or an Expo-hosted service.
 - Treat Expo configuration as a source contract. Keep `app.json`, `app.config.*`, native project settings, URL schemes, bundle identifiers, package names, plugins, and runtime config aligned.
 - Prefer Expo-managed APIs and config plugins when the repo already uses Expo.
@@ -37,7 +37,7 @@ Obey root `AGENTS.md`, `.mprlab/POLICY.md`, and `.mprlab/AGENTS.MOBILE.md`.
 - Keep scheme, universal link/app link, OAuth callback, and hosted backend origin values in one documented config path.
 - Store tokens and private auth state in `expo-secure-store` or the repo's current secure-storage adapter.
 - Sign-out must clear secure storage, memory state, and backend session state according to the current contract.
-- Keep a compatibility read only for an explicit bounded migration.
+- Confine reads of obsolete storage formats to tracked migration steps.
 
 ## Native Capabilities
 
@@ -55,9 +55,7 @@ Obey root `AGENTS.md`, `.mprlab/POLICY.md`, and `.mprlab/AGENTS.MOBILE.md`.
 
 ## Testing And Validation
 
-- Apply the proportional test sequence in `.mprlab/POLICY.md`. Use integration tests for the changed public contract.
-- Use dependency injection for integration scenarios that are difficult to reproduce.
-- Keep the product logic under test real.
+- Apply the test pyramid in `.mprlab/POLICY.md`.
 - Use `.mprlab/POLICY.md` for validation.
 - During the change, run the smallest Expo target that validates the changed contract.
 - Select the necessary package script for type checks, config validation, API-boundary checks, or mobile app-flow tests.

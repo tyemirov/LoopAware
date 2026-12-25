@@ -11,7 +11,7 @@ Obey root `AGENTS.md` and `.mprlab/POLICY.md` for shared workflow and confident-
 ## Principles
 
 - Treat mobile as a first-class product surface, not a browser clone.
-- Preserve one canonical mobile contract for each workflow. Do not add legacy aliases, compatibility storage reads, or platform fallback behavior unless the product contract explicitly requires it.
+- Use one current mobile contract per workflow. Remove legacy aliases, compatibility reads, and platform fallbacks.
 - Validate at mobile boundaries and keep screens/components focused on rendering validated state and emitting user intent.
 - Represent platform capabilities as explicit typed objects or closed action sets instead of scattering unrelated `Platform.OS` branches.
 - Make iOS and Android divergence visible in named adapters, config, tests, and issue notes.
@@ -37,7 +37,7 @@ After validation, core mobile state and UI code must use domain values, not raw 
 
 - Store secrets and tokens only in platform secure storage.
 - Do not use generic local storage for credentials, refresh tokens, purchase receipts, or private auth state.
-- Keep persisted shapes current. If a persisted schema changes, write a bounded migration into the current schema and remove compatibility bridges after migration.
+- Use a tracked migration to convert persisted data. Read only the current shape in application code.
 - Do not fabricate empty user, entitlement, subscription, token, or config objects when a boundary payload is invalid.
 - Keep cache invalidation and refresh behavior explicit.
 
@@ -53,9 +53,10 @@ After validation, core mobile state and UI code must use domain values, not raw 
 
 - For iOS release builds, use the native iOS contract in `.mprlab/AGENTS.APPLE.md`.
 - Build each Android store artifact with the native toolchain on an operator-controlled build host.
-- Seal each Android artifact before publication to Google Play.
-- Keep release and publication commands in repository Make targets or package scripts.
-- Publish only the sealed IPA to App Store Connect.
+- Publish to Google Play only the exact signed artifact that the build produced and verified.
+- Build and publish store artifacts through the [delivery commands](AGENTS.DEPLOYMENT.md#delivery-commands) of the repository.
+- For tester access, verify availability for each tester group separately from the upload.
+- Publish to App Store Connect only the exact signed IPA that the build produced and verified.
 
 ## UI And UX
 
@@ -111,13 +112,11 @@ Apply this section to modal editors in every interface style.
 
 ## Testing And Validation
 
-- Apply the proportional test sequence in `.mprlab/POLICY.md`. Use integration tests for the changed public contract.
-- Use dependency injection for integration scenarios that are difficult to reproduce.
-- Keep the product logic under test real.
-- Prefer tests through mobile entrypoints, mobile backend clients, config validators, and app-flow harnesses.
+- Apply the test pyramid in `.mprlab/POLICY.md`.
+- Write the required integration tests through the relevant mobile entry point, backend client, or app-flow harness.
 - Use `.mprlab/POLICY.md` for validation.
 - During the change, run the smallest mobile target that validates the changed contract.
-- Validate auth, deep links, purchases, secure storage, notification permissions, and API contract parsing at their boundaries.
+- Select boundary evidence for auth, deep links, purchases, secure storage, notification permissions, or API contract parsing when the changed behavior depends on the real platform or protocol.
 - When touching iOS or Android generated/native projects, run the platform-specific prepare/build command documented by the repo.
 - Use simulator, emulator, or automated-browser results as sufficient device acceptance. Report production operations separately from code and device validation.
 - Cover each close outcome of a modal editor in unit tests: edits saved, a failed save that keeps the modal open, and a close without a write. Cover each dismissal path that the editor handles: the close control, dismiss gestures, and system Back.
