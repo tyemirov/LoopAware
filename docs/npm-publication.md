@@ -42,6 +42,6 @@ Gateway retries `ETARGET` for this archive read. The initial version read and up
 
 ## Deployment policy checks
 
-Run `make deployment-npm-visibility-check` with `uv` and the installed Gateway release selected by [Mobile CI](../.mprlab/MOBILE-CI.md).
+Run `make deployment-npm-visibility-check` with `uv` and the `fwd` command that the environment supplies. [Mobile CI](../.mprlab/MOBILE-CI.md) describes the hosted installation.
 The suite runs the installed release plan on a synthetic checkout with a local Git origin. It verifies manifest admission and the selected environment file.
 The npm cases use the installed retry policy with simulated time and registry responses. They cover delayed reads, attempt limits, terminal errors, and operation-specific limits.

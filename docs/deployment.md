@@ -25,7 +25,7 @@ The manifest uses three catalogs:
 - `artifacts` declares the outputs that LoopAware builds.
 - `targets` declares each required result and the artifact that it uses.
 
-This manifest requires a FWD release later than v9.3.55. FWD v9.3.55 and earlier releases require time limits that this manifest does not declare, and reject it.
+LoopAware uses the `fwd` command that the environment supplies. The repository does not select or require an FWD version.
 Keep each `binding` value unchanged. FWD uses it to identify existing deliveries.
 
 Gateway assigns a CalVer release version, which the bundled npm package also uses. The native store versions follow the platform settings below.

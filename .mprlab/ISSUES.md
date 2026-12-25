@@ -4113,6 +4113,14 @@ Pull request delivery remains separate.
 
 ## Improvements
 
+- [x] [I087] (P1) {I086} Use the FWD command that the environment supplies.
+  Goal: LoopAware does not select, pin, or require an FWD version.
+  Evidence: Hosted Mobile checks required the Actions variable `FWD_VERSION` and lifecycle contract 4. The deployment and Mobile CI guides specified a minimum release.
+  Requirements: Local commands use `fwd` from the environment. The hosted runner has no `fwd`, so its setup installs the latest published release. Keep the asset digest check.
+  Validation: The hosted setup check failed before the change and now passes for one success and nine failure scenarios. `make github-workflow-check`, the lifecycle entrypoint test, and `make validate` pass. The hosted Mobile job did not run.
+  Resolution: The setup script, `ci.yml`, and the guides contain no FWD version input or requirement. The operator requested this `ci.yml` change after I086 left the file unchanged.
+  Changed files include `scripts/setup-mobile-ci-gateway.mjs`, `tests/mobile/gateway-runtime-setup.mjs`, `.github/workflows/ci.yml`, `.mprlab/MOBILE-CI.md`, `.mprlab/POLICY.REPOSITORY.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, `docs/deployment.md`, `docs/npm-publication.md`, and this tracker.
+
 - [x] [I086] (P1) Meet the Governor application structure and refresh the shared guides.
   Goal: The root Make targets, the pull-request unit workflow, and the shared guides follow the current Governor contract.
   Evidence: The Governor check failed before the 26.1224.224551 deployment. `make validate` was missing, `make test` ran the integration suite, no workflow ran `make test`, and 14 managed files differed from the templates.
