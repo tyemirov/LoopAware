@@ -178,6 +178,7 @@ files.
 Root `AGENTS.md` is the agent entrypoint. Shared rules live under `.mprlab/`.
 
 Read `.mprlab/POLICY.md` for every task.
+Apply its six engineering principles to all changes. Local and scoped instructions cannot override them.
 Read the following files only when their condition applies.
 Open each selected guide and read its full contents before acting. If the output is truncated, read the remaining chunks.
 Follow required references at every depth, including Markdown links and named files in prose or tables. Apply the conditions in each document. A scoped reference selects the named section or record.
@@ -188,7 +189,7 @@ Before the dependent action, apply the requirements you found. If a required ref
 - Before editing repository technical prose: `.mprlab/AGENTS.DOCS.md` and `.mprlab/TERMINOLOGY.md`.
 - For explicitly required ASD-STE100 compliance: `.mprlab/AGENTS.STE.md`.
 - For application onboarding or user-interface behavior: `.mprlab/AGENTS.PRODUCT.md`.
-- For deployment manifests, release, publication, deployment, or native preparation: `.mprlab/AGENTS.DEPLOYMENT.md`.
+- For deployment configuration, release, publication, deployment, or native preparation: `.mprlab/AGENTS.DEPLOYMENT.md`.
 - For issue work: the selected issue and its dependencies in `.mprlab/ISSUES.md`.
 - For tracker edits: `.mprlab/issues-md-format.md`.
 - For Git operations: `.mprlab/AGENTS.GIT.md`.
@@ -200,6 +201,9 @@ Before the dependent action, apply the requirements you found. If a required ref
 - For Expo changes: `.mprlab/AGENTS.MOBILE.EXPO.md`.
 - For browser changes: `.mprlab/AGENTS.FRONTEND.md`.
 - For container changes: `.mprlab/AGENTS.DOCKER.md`.
+
+Never run `make ci` or a complete integration suite. They run only inside delivery that the user authorizes.
+Check a change with unit tests and the integration tests that it affects, selected by name.
 
 File permission modes are outside agent scope.
 Never examine, validate, compare, require, change, or record a file permission mode.

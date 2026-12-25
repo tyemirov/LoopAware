@@ -33,23 +33,14 @@ Obey the binding [automatic data updates and persistence](AGENTS.PRODUCT.md#auto
 
 ## Production Hosting
 
-- Use GitHub Pages as the production host for each deployable browser frontend.
-- Declare the browser frontend in `targets.github_pages.sites[]` in the selected manifest.
-- Use `gh-pages` as the publication branch.
-- The GitHub Pages repository can differ from the application repository.
-- Keep API and service routes on hostnames that differ from the website hostname.
-- Reserve the GitHub Pages domain and its `www` hostname for GitHub Pages.
-- Verify publication through the public website and `/.mprlab-release.json`.
+- Apply [Static Website Hosting](AGENTS.DEPLOYMENT.md#static-website-hosting) to deployable browser frontends.
 
 ## Testing
 
-- Apply the proportional test sequence in `.mprlab/POLICY.md`. Use integration tests for the changed public contract.
-- Use dependency injection for integration scenarios that are difficult to reproduce.
-- Keep the product logic under test real.
+- Apply the test pyramid in `.mprlab/POLICY.md`.
+- Add or update a browser test when a change alters rendering, browser interactions, or browser API use that unit tests cannot observe.
 - Prefer Playwright or the repo-standard browser harness.
-- Cover user-visible behavior through the real page and browser entry point.
 - Assert rendered state, accessibility-relevant behavior, emitted events, requests, and downloaded artifacts.
-- Do not use unit tests as the only proof for visible behavior.
 
 ## Validation
 
@@ -57,7 +48,7 @@ Use `.mprlab/POLICY.md` for validation.
 
 During the change, run the smallest frontend target that validates the changed contract.
 
-Run build or browser tests when source changes affect generated or shipped assets.
+Run the applicable build check when source changes affect generated or shipped assets.
 
 ## Language Contract
 
@@ -65,4 +56,3 @@ Apply the JavaScript Modules rules in `.mprlab/POLICY.md` together with these br
 
 - Components render validated state and emit intent.
 - Backend clients own request construction and response validation.
-- User-visible behavior belongs in browser or integration coverage.

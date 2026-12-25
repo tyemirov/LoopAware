@@ -28,10 +28,11 @@ All code must pass the following checks before merge:
 ```bash
 make format   # Auto-format Go and JS
 make lint      # Lint Go and JS
-make test      # Run full test suite
+make test      # Run the Go and mobile unit suites
 ```
 
-The project uses an inverted test pyramid: integration tests (Playwright) are the primary verification layer. Unit tests supplement where integration coverage is impractical.
+Unit tests are the routine suite. When a change affects a component boundary or browser behavior, also run the integration tests that it affects.
+See [Development](docs/development.md#development-workflow) for the focused integration targets.
 
 ## Submitting Changes
 

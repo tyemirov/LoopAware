@@ -13,7 +13,7 @@ This guide applies when the repository declares or implements an API contract. A
 - Design HTTP APIs as resource-oriented REST APIs. Use standard HTTP methods, status codes, headers, and semantics.
 - Design gRPC APIs as protobuf services with typed RPC methods. REST constraints do not apply to gRPC.
 - Do not expose action-shaped HTTP RPC endpoints when the operation can be modeled as a resource or state transition.
-- Do not add parallel REST, gRPC, JSON gateway, or compatibility interfaces unless each interface is an explicit current product requirement.
+- Expose only the REST, gRPC, or JSON gateway interfaces specified by the current product contract. Remove obsolete interfaces when that contract changes.
 
 ## REST Constraints
 
@@ -68,7 +68,8 @@ This guide applies when the repository declares or implements an API contract. A
 - Bound page sizes and return the next cursor in a consistent response field or header.
 - Use idempotency keys for non-idempotent requests that callers must safely retry.
 - Use entity tags, version fields, or explicit preconditions when concurrent updates can overwrite current state.
-- Honor cancellation and propagate request deadlines through downstream work.
+- Propagate caller cancellation through downstream work.
+- When a caller must wait before its next request, state the wait in the `Retry-After` header.
 
 ## Contract Ownership
 
@@ -85,16 +86,14 @@ This guide applies when the repository declares or implements an API contract. A
 - Treat `.proto` files as the canonical service contract and generate transport types from them.
 - Use cohesive services, explicit RPC names, and typed request and response messages.
 - Use standard gRPC status codes and structured error details.
-- Propagate deadlines and cancellation. Use streaming only when the interaction requires streaming semantics.
+- Propagate caller cancellation. Use streaming only when the interaction requires streaming semantics.
 - Remove obsolete services and RPCs instead of retaining deprecated aliases. Reserve removed protobuf field numbers and names so they cannot be reused unsafely.
 - Do not add REST-shaped paths or an HTTP/JSON mirror to a gRPC-only interface.
 
 ## Testing And Validation
 
-- Apply the proportional test sequence in `.mprlab/POLICY.md`. Use integration tests for the changed public contract.
-- Use dependency injection for integration scenarios that are difficult to reproduce.
-- Keep the product logic under test real.
-- Exercise REST behavior through a real HTTP listener and gRPC behavior through the real public service entrypoint.
+- Apply the test pyramid in `.mprlab/POLICY.md`.
+- Write the required integration tests for changed transport behavior. Exercise REST through a real HTTP listener and gRPC through the public service entry point.
 - Assert methods or RPCs, resource identifiers, status codes, headers or metadata, response bodies, typed errors, and externally visible state changes.
 - Cover method safety, idempotent retries, validation failures, authorization boundaries, pagination, conflicts, and cancellation where those behaviors apply.
 - Validate or lint the canonical API contract and regenerate derived artifacts with the repository-owned command.

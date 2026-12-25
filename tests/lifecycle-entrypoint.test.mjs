@@ -73,6 +73,19 @@ func main() {
         assert.match(result.stdout + result.stderr, /Error 37/);
       });
     }
+    await context.test('validate checks the application manifest with the installed executable', async () => {
+      await rm(receipt, { force: true });
+      const result = run(application, 'make', ['validate'], environment);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const observed = JSON.parse(await readFile(receipt, 'utf8'));
+      assert.deepEqual(observed.args, ['app-validate', '--app-root', application]);
+      assert.equal(observed.stdin, '');
+    });
+    await context.test('validate preserves the Gateway failure status', () => {
+      const result = run(application, 'make', ['validate'], { ...environment, FIXTURE_EXIT: '37' });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stdout + result.stderr, /Error 37/);
+    });
     await context.test('a missing explicit executable fails without another selection', async () => {
       await rm(receipt, { force: true });
       const missing = path.join(bin, 'missing Gateway');

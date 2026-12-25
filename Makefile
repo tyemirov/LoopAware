@@ -119,11 +119,9 @@ mobile-update-dependencies:
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) install --package-lock-only --ignore-scripts
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) ci
 
-mobile-check: mobile-install
+mobile-check: test-mobile-unit
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run audit:image-size
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run validate-config
-	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run test:api-boundaries
-	$(MAKE) --no-print-directory mobile-app-flow-check
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run typecheck
 
 .PHONY: mobile-app-flow-check
@@ -253,10 +251,15 @@ run-android: mobile-install
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run android:dev-build; \
 	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run android
 
-test: test-integration
+test: test-unit test-mobile-unit
 
 test-unit:
 	go run ./tools/testmonitor -- ./...
+
+.PHONY: test-mobile-unit
+test-mobile-unit: mobile-install
+	$(MOBILE_NPM_COMMAND) --prefix $(MOBILE_DIR) run test:api-boundaries
+	$(MAKE) --no-print-directory mobile-app-flow-check
 
 .PHONY: test-notifications
 test-notifications:
@@ -399,6 +402,10 @@ ci-mobile: mobile-release-check deployment-npm-visibility-check
 ci-integration: first-failure-browser-check test-resource-theme test-integration-runner test-integration-all
 
 ci: ci-checks ci-backend ci-mobile ci-integration
+
+.PHONY: validate
+validate:
+	@"$${FWD_EXECUTABLE}" app-validate --app-root "$(CURDIR)" </dev/null
 
 release publish deploy:
 	@set -eu; application_root="$$(git rev-parse --show-toplevel </dev/null)"; \

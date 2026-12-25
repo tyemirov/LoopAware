@@ -9,48 +9,43 @@ Obey root `AGENTS.md` and `.mprlab/POLICY.md`.
 
 Build iOS release artifacts locally on a Mac.
 Use `app-store-connect` as the only iOS export method.
-Sign and seal each IPA, then publish it through Gateway's App Store Connect adapter.
+Sign and verify each IPA, then publish that exact file to App Store Connect.
 Use this flow for both TestFlight and App Store destinations.
+
 Do not use development, ad hoc, or enterprise exports for iOS deployment.
 Do not use Xcode Cloud for iOS release builds.
 Use the same method for each application repository and each authorized team member.
 
-- Require `build_system: local` and a repository-relative `.mjs` path in `build.ios`.
 - Preserve the declared TestFlight or App Store destination and its export restriction.
-- Reject iOS `.sh` adapters, cloud requests, and cloud publication receipts.
-- Remove obsolete iOS cloud adapters and disable their release workflows.
+- Keep an upload without review separate from an App Review submission. For a review of an update, supply localized release notes. Require separate authorization to replace a submission.
+- Reject cloud builds as input for iOS publication.
+- Remove obsolete iOS cloud build scripts and disable their release workflows.
 - Preserve stored releases, credentials, and deployment state.
 - Keep simulator builds and development separate from release acceptance.
 - Require the declared Xcode toolchain and repository dependencies on the build Mac.
 - Keep the build independent of a personal cache, personal signing identity, or registered test device.
-- Keep public store release under the declared lifecycle authorization.
+- Require explicit authorization for each public store release.
 
 ## macOS Distribution
 
-Keep Xcode Cloud for declared macOS store builds and direct notarized downloads.
-Use Gateway's shared cloud operation with `platform: MACOS`.
-Keep separate named products and workflows when an application has both distribution channels.
+Choose exactly one build method for each macOS artifact. A failed build stops that operation.
+Keep store builds and direct notarized downloads separate.
 
-- Use `APP_STORE_ELIGIBLE` or `INTERNAL_ONLY` for macOS store distribution.
-- Use `DEVELOPER_ID` for direct notarized distribution.
-- Declare direct distribution in `artifacts.macos[]` and publish through `publications.github_releases.macos[]`.
-- Preserve cloud signing, notarization, provider checks, and retained build evidence for macOS.
-- Keep local iOS toolchain and signing requirements out of the macOS cloud operation.
+- For a local store build, record the Xcode version, project or workspace, scheme, export intent, team, signing identities and provisioning profiles that the build uses. Keep private values outside source control.
+- Use a temporary keychain for application and installer signing. Remove it and extracted private files on exit.
+- An Xcode Cloud store build can submit to App Store Connect. Disclose that submission before the build. At publication, verify the exact run and processed build without another upload.
+- For an Xcode Cloud store build, use the `APP_STORE_ELIGIBLE` or `INTERNAL_ONLY` distribution audience. Use Developer ID signing only for direct notarized distribution.
+- For a direct download, publish the notarized archive.
+- Preserve the provider build identity, signing result and distribution evidence for each channel.
 
 ## Ownership
 
-fwd owns shared native build execution, signing, store publication, and release evidence.
+The repository selects the tools that build and publish each artifact. The documents of those tools specify how to configure them.
 Each application owns its identifiers, native project, shared scheme, dependencies, version policy, and selected private inputs.
 
-- Keep iOS identifiers and build inputs in the application adapter and the selected deployment manifest.
-- Keep macOS cloud profiles in `build_profiles.apple_cloud[]` in the selected deployment manifest.
-- For iOS, invoke the shared Gateway builder through the repository-owned application adapter.
-- For iOS, use `artifacts.mobile[]`, its `build.ios` adapter, and Gateway's `mobile-build-operation` command.
-- Keep the adapter limited to application request construction and exit-status propagation.
-- Execute the adapter and native inputs from the selected source commit.
-- Declare private inputs and their environment source in the selected manifest.
-- Keep provider authentication, artifact checks, submission journals, and retry decisions in Gateway.
-- Keep each macOS product within its declared shared Gateway contract.
+- Keep identifiers and build inputs in source-controlled application files.
+- Build from the selected application source.
+- Document each private input in the repository. Keep its value outside source control.
 
 ## iOS Signing Inputs
 
@@ -63,7 +58,7 @@ An ignored environment file does not arrive with a Git clone.
 - Declare how authorized team members receive the private inputs before release acceptance.
 - Keep private keys, passwords, and secret values outside source control and build output.
 - Require the same team signing identity on each build Mac.
-- Use a temporary keychain that the shared builder creates and unlocks with its own generated password.
+- Use a temporary keychain that the build creates and unlocks with its own generated password.
 - Import the declared signing identity and permit the required Apple signing tools to use it without a prompt.
 - Delete the temporary keychain and extracted private files when the build ends.
 - Use App Store Connect API authentication for provisioning profile access and store publication.
@@ -76,24 +71,23 @@ An ignored environment file does not arrive with a Git clone.
 
 - Commit the Xcode project or workspace, shared scheme, dependency declarations, and lockfiles.
 - Declare the required Xcode version and other build tools in the repository.
-- Install the declared dependencies through the shared build operation.
+- Install the declared dependencies during the build.
 - For Expo applications, generate native projects before release and commit the governed output.
 - Record application identity, configuration, dependency versions, toolchain versions, and native command results.
 - Verify required native files and their selected application configuration before a release build.
-- Use ordinary `pod install` through the shared native builder.
+- Use ordinary `pod install`.
 - Keep Expo CLI and EAS outside release, publication, and deployment.
 - When precompiled libraries are required, stop if those libraries are unavailable.
 
 ## Build And Distribution Evidence
 
 - For iOS, allocate the version and build number through the repository's release policy.
-- For macOS, retain the build number and build identifier from the declared cloud operation.
+- For macOS, retain the build number and identity of the selected local or cloud build.
 - For iOS, record the application identifier, toolchain, version, build number, and native build result.
-- For macOS, record the source commit, workflow, provider build identifier, distribution result, and artifact identity.
+- For macOS, record the selected version, build method, distribution result and artifact identity.
+- For cloud builds, retain the workflow and exact provider build identifier through processing and retry.
 - Require the signed application to match the declared identifier, version, and build number.
-- Seal the signed artifact before publication.
-- Publish only the sealed artifact or verified cloud build to its declared destination.
-- Record each submission intent before the remote operation.
+- Publish only the exact signed artifact or verified cloud build to its declared destination.
 - After an interruption, verify provider state before another submission.
 - Reuse completed artifacts after the native identity, version, and signing checks pass.
 - Reject conflicting source, artifact, or provider state.
@@ -101,7 +95,7 @@ An ignored environment file does not arrive with a Git clone.
 
 ## Validation
 
-Use `.mprlab/POLICY.md` for integration tests and final validation.
+Use `.mprlab/POLICY.md` for unit tests and final validation. Write the required integration tests for changed native boundaries.
 Controlled native tools prove the shared command contract.
 A successful local build with actual Apple signing inputs proves native signing for that application.
 A verified store record proves submission of the selected artifact.
