@@ -13,8 +13,6 @@ const required = (name) => {
   return value;
 };
 assert.ok(process.env.GH_TOKEN, 'Hosted Mobile checks require the MPRLAB_GATEWAY_READ_TOKEN Actions secret.');
-const version = required('FWD_VERSION');
-assert.match(version, /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'FWD_VERSION must name an exact published release.');
 const runner = realpathSync(required('RUNNER_TEMP'));
 const environmentFile = required('GITHUB_ENV');
 assert.ok(isAbsolute(environmentFile), 'GITHUB_ENV must be an absolute path.');
@@ -35,24 +33,23 @@ assert.ok(isAbsolute(python.executable), 'Select an absolute Python executable.'
 const work = mkdtempSync(join(runner, 'loopaware-mobile-gateway-'));
 const download = join(work, 'download'), seed = join(work, 'seed'), application = join(work, 'application');
 for (const directory of [download, seed, application]) mkdirSync(directory);
-const asset = `fwd-${version}-${platform}.tar.gz`;
-run('gh', ['release', 'download', version, '--repo', 'MarcoPoloResearchLab/fwd', '--pattern', asset, '--dir', download]);
-const archive = join(download, asset);
-const expected = run('gh', ['api', `repos/MarcoPoloResearchLab/fwd/releases/tags/${version}`,
-  '--jq', `.assets[] | select(.name == "${asset}") | .digest`], true).trim();
-assert.match(expected, /^sha256:[0-9a-f]{64}$/, 'Missing or invalid fwd release digest.');
+const release = JSON.parse(run('gh', ['api', 'repos/MarcoPoloResearchLab/fwd/releases/latest'], true));
+const tag = release.tag_name;
+const asset = release.assets.find((/** @type {{name: string}} */ entry) => entry.name === `fwd-${tag}-${platform}.tar.gz`);
+assert.ok(asset, `The latest fwd release must contain a ${platform} archive.`);
+assert.match(String(asset.digest), /^sha256:[0-9a-f]{64}$/, 'Missing or invalid fwd release digest.');
+run('gh', ['release', 'download', tag, '--repo', 'MarcoPoloResearchLab/fwd', '--pattern', asset.name, '--dir', download]);
+const archive = join(download, asset.name);
 const digest = createHash('sha256');
 for await (const chunk of createReadStream(archive)) digest.update(chunk);
-assert.equal('sha256:' + digest.digest('hex'), expected, 'The archive digest must match the selected fwd asset.');
+assert.equal('sha256:' + digest.digest('hex'), asset.digest, 'The archive digest must match the published fwd asset.');
 run('tar', ['-xzf', archive, '-C', seed]);
 run(process.execPath, [join(repository, 'tests/mobile/android-signing-context.mjs'), '--write-installation-fixture', application]);
-const installation = join(work, 'installation');
-run(join(seed, 'bin/fwd'), ['install', '--version', version, '--repo-root', application,
-  '--archive', archive, '--install-root', installation, '--bin-root', join(work, 'commands'),
+const commands = join(work, 'commands');
+run(join(seed, 'bin/fwd'), ['install', '--version', tag, '--repo-root', application,
+  '--archive', archive, '--install-root', join(work, 'installation'), '--bin-root', commands,
   '--cache-root', join(work, 'cache'), '--python', python.executable]);
-const executable = join(installation, 'releases', version, platform, 'runtime/bin/fwd');
-const identity = JSON.parse(run(executable, ['version', '--json'], true));
-assert.ok(identity.version === version && identity.platform === platform && identity.lifecycle_contract === 4,
-  'The selected Gateway runtime must match the declared version, platform and lifecycle contract.');
+const executable = join(commands, 'fwd');
+run(executable, ['version', '--json']);
 appendFileSync(environmentFile, `FWD_EXECUTABLE=${executable}\n`);
-console.log(`Hosted Mobile checks select Gateway ${version} for ${platform}.`);
+console.log('Hosted Mobile checks use the installed fwd.');

@@ -37,7 +37,7 @@ This baseline does not authorize removal of stored releases, credentials, or dep
 
 Apply this section when the repository uses the selected-manifest lifecycle or owns Gateway infrastructure operations.
 
-- Use the installed `fwd` runtime for application and infrastructure operations.
+- Use the `fwd` command that the environment supplies. Do not select, pin, or require an `fwd` version in this repository.
 - Use `make deploy` for the complete application lifecycle.
 - Use `make release` for preparation or `make publish` to finish at verified publication.
 - Pass the selected application Git root through `--app-root`.
@@ -46,7 +46,6 @@ Apply this section when the repository uses the selected-manifest lifecycle or o
 - Keep each operation and its child calls on one captured runtime package and dependency environment.
 - Keep Gateway inventory and private config under `FWD_OPERATOR_ROOT`.
 - Use `$HOME/.config/fwd` as the default operator root.
-- Select an explicit version with `fwd install --version <version>` to change the active runtime.
 - Keep installation, application operations, and operator-controlled production activation as separate gates.
 - Repeat the same lifecycle command after correcting a failure. Gateway owns reconciliation and local pipeline cleanup.
 

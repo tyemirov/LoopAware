@@ -118,7 +118,6 @@ jobs:
       - name: Install Gateway for Mobile checks
         if: matrix.target == 'ci-mobile'
         env:
-          FWD_VERSION: ${{ vars.FWD_VERSION }}
           GH_TOKEN: ${{ secrets.MPRLAB_GATEWAY_READ_TOKEN }}
         run: make mobile-ci-gateway
 
