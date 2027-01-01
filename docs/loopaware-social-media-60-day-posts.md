@@ -38,7 +38,7 @@ This document provides two social posts per day for 60 days. Each post body is w
 | 12 | AM | A dashboard is only useful when the latest messages are visible. LoopAware lists feedback newest first and streams new feedback notifications to operators. |
 | 12 | PM | Favicon drift makes multi-site dashboards harder to scan. LoopAware refreshes site favicons in the background and notifies the dashboard when they update. |
 | 13 | AM | Analytics tools can collect more than a small team needs. LoopAware focuses on visits, referrers, top pages, devices, locations, and reports for owned sites. |
-| 13 | PM | Need a quick privacy-safe traffic pulse? LoopAware records page visits with a lightweight pixel and keeps operator-facing stats in the same dashboard. |
+| 13 | PM | Need a quick traffic pulse? LoopAware records page visits with a lightweight pixel and keeps operator-facing stats in the same dashboard. |
 | 14 | AM | Mobile app feedback often loses screen context. LoopAware mobile feedback stores app, version, screen, and bounded context with each message. |
 | 14 | PM | React Native teams should not rebuild feedback plumbing from scratch. LoopAware ships a first-party client for adding mobile feedback to selected screens. |
 | 15 | AM | A visitor may not want a popup, but they may still want to subscribe. LoopAware supports inline subscribe forms as well as floating subscribe bubbles. |

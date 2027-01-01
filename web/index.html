@@ -149,6 +149,14 @@
         gap: 0.75rem;
         align-items: center;
       }
+      .landing-hero-sign-in {
+        --mpr-login-button-inline-size: min(100%, 20rem);
+        display: grid;
+        gap: 0.5rem;
+        margin-top: 1.25rem;
+        max-width: 58ch;
+        scroll-margin-top: 6rem;
+      }
       .landing-quick-card {
         border: 1px solid var(--mpr-color-border);
         border-radius: 1rem;
@@ -335,7 +343,7 @@
   </script>
   </head>
   <body class="landing-body d-flex flex-column min-vh-100 bg-body text-body" data-bs-theme="dark">
-    <mpr-header data-config-url="/config-ui.yaml" class="landing-header" sign-in-label="Login" sign-out-label="Logout" settings="false" auth-transition='{"title":"Opening LoopAware","message":"Preparing your authenticated workspace."}' data-loopaware-auth-redirect="true">
+    <mpr-header id="landing-header" data-config-url="/config-ui.yaml" class="landing-header" sign-in-label="Login" sign-out-label="Logout" settings="false" auth-transition='{"title":"Opening LoopAware","message":"Preparing your authenticated workspace."}' data-loopaware-auth-redirect="true">
     <a slot="brand" class="landing-brand d-inline-flex align-items-center gap-3 text-decoration-none" href="#top" data-public-hero="true" data-scroll-to-top="true">
       <span class="landing-logo">
         <img src="/favicon.svg" alt="LoopAware logo" class="landing-logo-image" />
@@ -359,8 +367,17 @@
                 <li><i class="bi bi-check2-circle text-warning"></i> See new messages and subscriber activity appear in the dashboard as they happen.</li>
                 <li><i class="bi bi-check2-circle text-warning"></i> Spot which pages attract attention and which ones need better follow-through.</li>
               </ul>
+              <div id="landing-sign-in" class="landing-hero-sign-in">
+                <mpr-login-button
+                  auth-target="#landing-header"
+                  button-text="continue_with"
+                  button-theme="filled_blue"
+                  button-size="large"
+                ></mpr-login-button>
+                <p class="small text-body-secondary mb-0">Next, name your first site and copy one script tag. Free for personal projects, and free for 30 days on client or commercial work.</p>
+              </div>
               <div class="landing-hero-actions">
-                <a href="/pricing/" class="btn btn-lg btn-outline-secondary">View licensing</a>
+                <a href="/pricing/" class="btn btn-lg btn-outline-secondary">See pricing</a>
                 <a href="/resources/" class="btn btn-lg btn-outline-secondary">Explore resources</a>
               </div>
             </div>
@@ -469,7 +486,7 @@
             <h2 class="h3 fw-bold mb-3">Ready for the full loop?</h2>
             <p class="mb-3">Sign in, create your first site, and start collecting real user signal immediately.</p>
             <div class="landing-hero-actions">
-              <a href="#top" class="btn btn-lg btn-warning" data-scroll-to-top="true">Use the header sign-in</a>
+              <a href="#landing-sign-in" class="btn btn-lg btn-warning">Go to sign-in</a>
               <a href="/pricing/" class="btn btn-lg btn-outline-secondary">Review pricing</a>
               <a href="/resources/" class="btn btn-lg btn-outline-secondary">Browse guides</a>
             </div>

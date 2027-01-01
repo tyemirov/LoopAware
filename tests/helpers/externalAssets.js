@@ -34,7 +34,8 @@ const GOOGLE_IDENTITY_STUB = `(() => {
       : nonce
         ? 'stub-google-credential::' + nonce
         : 'stub-google-credential';
-    config.callback({ credential: credential, state: state.lastButtonOptions.state });
+    var buttonState = typeof override.state === 'string' ? override.state : state.lastButtonOptions.state;
+    config.callback({ credential: credential, state: buttonState });
   }
 
   state.emitCredential = emitCredential;
@@ -84,7 +85,7 @@ const GOOGLE_IDENTITY_STUB = `(() => {
         button.addEventListener('click', function() {
           options.click_listener();
           if (state.autoCredentialOnClick === true) {
-            emitCredential();
+            emitCredential({ state: options.state });
           }
         });
       }

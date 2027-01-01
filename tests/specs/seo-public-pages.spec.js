@@ -21,7 +21,8 @@ const resourcePages = [
   {
     path: '/resources/privacy-first-analytics/',
     canonical: 'https://loopaware.mprlab.com/resources/privacy-first-analytics/',
-    title: 'Privacy-First Website Analytics',
+    title: 'Website Traffic Analytics',
+    dateModified: '2027-01-01',
   },
   {
     path: '/resources/la-sentry-monitoring/',
@@ -185,6 +186,21 @@ test('root landing page is indexable and links the resource hub', async ({ reque
   expect(html).not.toContain('<meta name="robots" content="noindex');
 });
 
+test('root landing page puts the header-owned sign-in action in the hero', async ({ request }) => {
+  const response = await request.get('/');
+  expect(response.status()).toBe(200);
+
+  const html = await response.text();
+  const hero = html.slice(html.indexOf('<section class="landing-hero">'), html.indexOf('<section class="landing-section">'));
+  expect(html).toContain('<mpr-header id="landing-header"');
+  expect(hero).toContain('id="landing-sign-in"');
+  expect(hero).toContain('<mpr-login-button');
+  expect(hero).toContain('auth-target="#landing-header"');
+  expect(hero).not.toContain('data-config-url');
+  expect(html).toContain('href="#landing-sign-in"');
+  expect(html).not.toContain('Use the header sign-in');
+});
+
 test('login page exposes canonical SEO metadata', async ({ request }) => {
   const response = await request.get('/login');
   expect(response.status()).toBe(200);
@@ -215,6 +231,70 @@ test('pricing page exposes pricing metadata and faq schema', async ({ request })
   expect(html).toContain('"price": "39"');
   expect(html).toContain('unconditional full refund within 14 calendar days');
   expect(html).toContain('href="/terms/#refund-policy"');
+});
+
+test('pricing page lists only the differences that each plan applies', async ({ request }) => {
+  const response = await request.get('/pricing');
+  expect(response.status()).toBe(200);
+
+  const html = await response.text();
+  const freePlan = html.slice(html.indexOf('<!-- Free Tier -->'), html.indexOf('<!-- Pro Tier -->'));
+  const paidPlans = html.slice(html.indexOf('<!-- Pro Tier -->'), html.indexOf('<!-- Self-hosted callout -->'));
+  for (const sharedCapability of ['Subscriber CSV export', 'Widget color and position settings']) {
+    expect(freePlan).toContain(sharedCapability);
+    expect(paidPlans).not.toContain(sharedCapability);
+  }
+  expect(paidPlans).toContain('Commercial license for your own projects');
+  expect(paidPlans).toContain("Commercial license for your clients' sites, any number");
+  expect(html).not.toContain('Powered by LoopAware');
+  expect(html).not.toContain('API access');
+});
+
+test('pricing page publishes the founding price for agencies', async ({ request }) => {
+  const response = await request.get('/pricing');
+  expect(response.status()).toBe(200);
+
+  const html = await response.text();
+  expect(html).toContain('Founding price for the first 10 agencies:');
+  expect(html).toContain('$49 / month for your first 12 months, then $99 / month.');
+  expect(html).toContain('"price": "99"');
+});
+
+test('pricing and terms pages describe the same 30-day commercial trial', async ({ request }) => {
+  const pricingResponse = await request.get('/pricing');
+  expect(pricingResponse.status()).toBe(200);
+  const pricingHTML = await pricingResponse.text();
+  const trialAnswer = 'You can use the hosted service on client sites and other revenue-generating projects free for 30 calendar days.';
+  expect(pricingHTML.split(trialAnswer)).toHaveLength(3);
+  expect(pricingHTML).toContain('href="/terms/#permitted-use"');
+
+  const termsResponse = await request.get('/terms');
+  expect(termsResponse.status()).toBe(200);
+  const termsHTML = await termsResponse.text();
+  expect(termsHTML).toContain('id="permitted-use"');
+  expect(termsHTML).toContain('The trial lasts 30 calendar days');
+  expect(termsHTML).toContain('The trial does not apply to self-hosted copies');
+});
+
+test('public pages make no privacy-first or privacy-safe claim', async ({ request }) => {
+  const analyticsPath = '/resources/privacy-first-analytics/';
+  const paths = ['/', '/login', '/pricing', '/site.webmanifest', ...resourcePages.map((page) => page.path)];
+  for (const path of paths) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    const body = (await response.text()).replaceAll(analyticsPath, '');
+    expect(body, path).not.toMatch(/privacy[- ]?(?:first|safe)/i);
+  }
+});
+
+test('website analytics guide states what each traffic mode stores', async ({ request }) => {
+  const response = await request.get('/resources/privacy-first-analytics/');
+  expect(response.status()).toBe(200);
+
+  const html = await response.text();
+  expect(html).toContain('Detailed traffic stores each visit with an IP address, a persistent visitor identifier');
+  expect(html).toContain('It has no automatic deletion window.');
+  expect(html).toContain('Daily counts store only the site, the UTC date, and the number of accepted requests, for up to 90 days.');
 });
 
 test('terms page publishes the unconditional 14-day refund policy', async ({ request }) => {

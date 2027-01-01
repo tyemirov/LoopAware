@@ -400,8 +400,16 @@ async function beginHeaderLoginFlow(page) {
  * @returns {Promise<void>}
  */
 async function expectLandingLoginControls(page) {
-  await expect(page.locator('[data-loopaware-dashboard-login="true"]')).toHaveCount(0);
   await expect(page.locator('mpr-login-button')).toHaveCount(0);
+  await expectHeaderLoginControl(page);
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
+ */
+async function expectHeaderLoginControl(page) {
+  await expect(page.locator('[data-loopaware-dashboard-login="true"]')).toHaveCount(0);
   await expect(page.locator('[data-loopaware-landing-login]')).toHaveCount(0);
   await expect(page.locator('mpr-header .mpr-header__actions [data-mpr-auth-provider="google"]')).toHaveCount(1);
   await expect(page.locator('mpr-header button[data-test="google-signin"]:not([data-mpr-google-wrapper="true"])')).toHaveCount(1);
@@ -432,6 +440,14 @@ function headerGoogleSigninButton(page) {
   return page
     .locator('mpr-header button[data-test="google-signin"]:not([data-mpr-google-wrapper="true"])')
     .first();
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
+function landingHeroGoogleSigninButton(page) {
+  return page.locator('#landing-sign-in button[data-test="google-signin"]:not([data-mpr-google-wrapper="true"])');
 }
 
 /**
@@ -503,8 +519,27 @@ test('login page redirects authenticated users after silent session recovery', a
 test('landing page shows Google sign-in to unauthenticated users', async ({ page }) => {
   await openPageWithoutSession(page, '/');
 
-  await expectLandingLoginControls(page);
+  await expectHeaderLoginControl(page);
+  await expect(landingHeroGoogleSigninButton(page)).toBeVisible();
+  await expect(page.locator('#landing-sign-in mpr-login-button')).not.toHaveAttribute('data-mpr-auth-error', /.*/);
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('landing page hero sign-in uses the header auth owner and opens the dashboard', async ({ page }) => {
+  const diagnostics = collectLongIdleLoginDiagnostics(page);
+  await openPageWithoutSession(page, '/', {
+    sessionCookieValue: buildLoginSessionCookieValue(adminUser)
+  });
+  await enableAutoGoogleCredentialOnClick(page);
+  await expect(page.locator('mpr-header')).toHaveAttribute('data-loopaware-auth-bound', 'true');
+  await expect(landingHeroGoogleSigninButton(page)).toBeVisible();
+
+  await landingHeroGoogleSigninButton(page).click();
+
+  await page.waitForURL(/\/app\/?$/);
+  await waitForDashboardReady(page, { allowEmptySites: true });
+  await expect(page.locator('#user-email')).toHaveText(adminUser.email);
+  expect(diagnostics.authBoundaryRequests.filter((path) => path === '/auth/google')).toEqual(['/auth/google']);
 });
 
 test('landing page redirects authenticated users to the dashboard', async ({ page }) => {

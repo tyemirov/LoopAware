@@ -1,7 +1,7 @@
 {
   "name": "LoopAware",
   "short_name": "LoopAware",
-  "description": "Privacy-first feedback widget, subscriber capture, and lightweight traffic analytics for developers.",
+  "description": "Feedback widget, subscriber capture, and traffic analytics for developers and agencies.",
   "start_url": "/login",
   "display": "standalone",
   "background_color": "#0f172a",
