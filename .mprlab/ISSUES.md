@@ -4016,6 +4016,12 @@ Pull request delivery remains separate.
 
 ## Improvements
 
+- [-] [I088] (P1) Make the public pages ready for agencies to try and buy LoopAware.
+  Goal: A visitor from a LoopAware post can sign in from the landing hero, see prices that match the product, and try the hosted service on client work.
+  Evidence: The `/` hero had no sign-in action (I080). `/pricing` sold subscriber export, widget styling, branding removal, and API access as paid features, but the application enforces no plans and the widget credit cannot be removed (P006). The terms required a commercial license from the first day of client use. Public pages claimed privacy-first analytics while detailed traffic stores IP addresses and a persistent visitor identifier without a deletion window.
+  Requirements: Use the header auth owner for the hero sign-in action on `/`. Keep `/login` unchanged. List only the differences that each plan applies. Publish a $49 founding price for the first 10 agencies for 12 months, then $99. Give each account one 30-day commercial trial of the hosted service, in the same words on the pricing and terms pages. State what each traffic mode stores.
+  Validation: The public page request tests failed before the change and pass after it. The browser tests in `header-auth-state.spec.js` cover the hero sign-in and are not yet run.
+  Remaining: Run the `header-auth-state.spec.js` browser tests. I080 keeps the dashboard screenshot, the widget example, the shorter headline, and `/login`. Online payment needs a separate issue.
 - [x] [I087] (P1) {I086} Use the FWD command that the environment supplies.
   Goal: LoopAware does not select, pin, or require an FWD version.
   Evidence: Hosted Mobile checks required the Actions variable `FWD_VERSION` and lifecycle contract 4. The deployment and Mobile CI guides specified a minimum release.
