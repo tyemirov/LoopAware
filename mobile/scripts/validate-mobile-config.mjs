@@ -81,12 +81,12 @@ assert(
 assert(packageJSON.overrides?.uuid === "^11.1.1", "mobile_config_missing_uuid_audit_override");
 for (const [dependencyName, secureVersion] of Object.entries({
   "ajv@8.11.0": "8.20.0",
-  "brace-expansion": "5.0.12",
+  "brace-expansion": "5.1.6",
   "diff@7.0.0": "8.0.4",
-  "js-yaml": "4.3.2",
-  "glob@13.0.6": "14.0.6",
+  "js-yaml": "4.3.3",
+  "glob@13.0.6": "15.0.21",
   "joi": "17.13.9",
-  "minimatch@10.2.6": "11.0.10",
+  "minimatch@10.2.6": "11.0.33",
   "minimatch@5.1.2": "5.1.9",
   postcss: "8.5.25",
   "shell-quote": "1.11.0",

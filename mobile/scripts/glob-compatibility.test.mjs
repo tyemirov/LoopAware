@@ -5,12 +5,13 @@ import { mkdir, mkdtemp, writeFile, symlink, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
 const repository = resolve(import.meta.dirname, '../..');
 const mobile = join(repository, 'mobile');
 const prepared = join(mobile, 'prepared');
-const expectedVersion = '14.0.6';
+const expectedVersion = '15.0.21';
 /** @type {NodeJS.ProcessEnv} */
 const environment = { PATH: process.env.PATH, HOME: process.env.HOME, CI: '1', NODE_ENV: 'production', EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1' };
 /** @param {string} root @param {string} program @param {string[]} args */
@@ -87,12 +88,13 @@ async function patterns(glob, fixture) {
     assert.deepEqual(glob.globSync(scenario.pattern, options).toSorted(), expected);
     assert.deepEqual((await glob.glob(scenario.pattern, options)).toSorted(), expected);
     const streamed = [];
-    for await (const name of glob.globStream(scenario.pattern, options)) streamed.push(name);
+    const stream = Readable.from(glob.globIterate(scenario.pattern, options));
+    for await (const name of stream) streamed.push(name);
     assert.deepEqual(streamed.toSorted(), expected);
   }
 }
-/** @param {any} glob @param {string} fixture */
-async function abortAdmissions(glob, fixture) {
+/** @param {any} match @param {string} fixture */
+async function abortAdmissions(match, fixture) {
   const controller = new AbortController();
   /** @type {{operation:string,name:string,afterAbort:boolean}[]} */
   const admissions = [];
@@ -141,19 +143,43 @@ async function abortAdmissions(glob, fixture) {
       },
     },
   };
-  await assert.rejects(glob.glob('**/*', { cwd: fixture, signal: controller.signal, fs: native }), /controlled glob cancellation/);
+  await assert.rejects(match('**/*', { cwd: fixture, signal: controller.signal, fs: native }), /controlled glob cancellation/);
   await firstCompletion;
   await new Promise(done => setImmediate(done));
   assert.ok(completedAfterAbort > 0, 'An already-admitted native filesystem request must complete after abort');
   assert.equal(inFlight, 0, 'Every admitted native request must finish');
   assert.deepEqual(admissions.filter(entry => entry.afterAbort), [], 'Abort must prevent new filesystem admissions, not cancel already-admitted completion');
 }
+/** @param {string} cli @param {string} fixture */
+async function cliGlobConsumer(cli, fixture) {
+  const metadata = packageMetadata(cli);
+  assert.equal(metadata.data.version, '57.0.32');
+  const build = join(metadata.root, 'build');
+  const utility = join('src', 'utils', 'glob.js');
+  const callers = [];
+  // The CLI's unused anyMatchAsync calls globStream, which glob 15 removed.
+  // Qualify the active consumer and fail if another command starts using it.
+  for (const file of fs.globSync('**/*.{js,cjs,mjs}', { cwd: build })) {
+    if (file === utility) continue;
+    const source = fs.readFileSync(join(build, file), 'utf8');
+    assert.doesNotMatch(source, /\b(?:globStream|anyMatchAsync)\b/, file);
+    if (source.includes('utils/glob')) {
+      assert.match(source, /\beveryMatchAsync\b/, file);
+      callers.push(file);
+    }
+  }
+  assert.deepEqual(callers, [join('src', 'start', 'doctor', 'typescript', 'TypeScriptProjectPrerequisite.js')]);
+  const { everyMatchAsync } = createRequire(cli)(join(build, utility));
+  const matches = await everyMatchAsync('**/MainActivity.@(java|kt)', { cwd: fixture, ignore: '**/node_modules/**' });
+  assert.deepEqual(matches.toSorted(), ['android/app/MainActivity.java', 'android/lib/MainActivity.kt']);
+  await abortAdmissions(everyMatchAsync, fixture);
+}
 /** @param {ReturnType<typeof createRequire>} require @param {string} fixture */
 async function fingerprintConsumers(require, fixture) {
   const fingerprintModule = require('@expo/fingerprint');
   const fromFingerprint = createRequire(require.resolve('@expo/fingerprint'));
   const entry = fromFingerprint.resolve('minimatch');
-  assert.equal(packageMetadata(entry).data.version, '11.0.10');
+  assert.equal(packageMetadata(entry).data.version, '11.0.33');
   engines(entry, dirname(require.resolve('expo/package.json')));
   const { Minimatch } = fromFingerprint('minimatch');
   const negative = new Minimatch('!inputs/skip/keep.txt', { dot: true });
@@ -237,11 +263,12 @@ async function qualify(root, fixture) {
     const glob = consumer.require('glob');
     closures.push(engines(consumer.require.resolve('glob'), root));
     await patterns(glob, fixture);
-    await abortAdmissions(glob, fixture);
+    await abortAdmissions(glob.glob, fixture);
   }
   const require = createRequire(join(root, 'package.json'));
   const expo = createRequire(require.resolve('expo/package.json'));
   const cli = expo.resolve('@expo/cli');
+  await cliGlobConsumer(cli, fixture);
   const config = JSON.parse(command(root, process.execPath, [cli, 'config', '--type', 'introspect', '--json']));
   assert.equal(config.ios.bundleIdentifier, 'com.mprlab.loopaware');
   assert.equal(config.android.package, 'com.mprlab.loopaware');

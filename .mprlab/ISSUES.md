@@ -3958,6 +3958,11 @@ Pull request delivery remains separate.
 
   Resolution: The server test injects a panic after the aggregate write and verifies a private error response, rollback to four requests and a successful fifth request. The original check failed with 204. The corrected check passed with CGO_ENABLED=0 and under the race detector. Go lint passed.
   Changed files: cmd/server/aggregate_analytics_test.go and Makefile.
+- [x] [B342] {B339} Restore the mobile dependency audit for traffic delivery.
+  The required static check on PR 467 failed in mobile-dependency-audit-check. The source and prepared lockfiles reproduce findings in glob, minimatch, @isaacs/nonrecursive-glob-match, js-yaml and ws. Restore clean audits on both installations and verify the Expo and React Native consumers with the existing compatibility checks.
+
+  Resolution: Refreshed both dependency sets and retained Expo 57. The compatibility check uses the glob 15 stream interface and verifies the active Expo CLI caller. All three installations reported zero findings. Mobile checks, native staging and both production bundle tests passed.
+  Changed files: mobile/package.json, mobile/package-lock.json, mobile/scripts/validate-mobile-config.mjs and their mobile/prepared copies, mobile/scripts/glob-compatibility.test.mjs and mobile/prepared/native-preparation.json.
 
 
 ## Improvements
