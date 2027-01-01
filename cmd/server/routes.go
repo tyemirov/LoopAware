@@ -56,6 +56,7 @@ func registerBackendRoutes(
 	sentryHandlers *api.SentryHandlers,
 	widgetTestHandlers *api.SiteWidgetTestHandlers,
 	subscribeTestHandlers *api.SiteSubscribeTestHandlers,
+	billingHandlers *api.BillingHandlers,
 	authenticatedOrigin string,
 ) {
 	router.GET(healthRoute, publicHandlers.Health)
@@ -99,6 +100,8 @@ func registerBackendRoutes(
 	apiGroup.Use(authManager.RequireAuthenticatedJSON())
 	apiGroup.GET(apiRouteMe, siteHandlers.CurrentUser)
 	apiGroup.GET(apiRouteMeAvatar, siteHandlers.UserAvatar)
+	apiGroup.GET(apiRouteBilling, billingHandlers.Account)
+	apiGroup.POST(apiRouteBillingCheckouts, billingHandlers.CreateCheckout)
 	apiGroup.GET(apiRouteSites, siteHandlers.ListSites)
 	apiGroup.POST(apiRouteSites, siteHandlers.CreateSite)
 	apiGroup.PATCH(apiRouteSiteUpdate, siteHandlers.UpdateSite)

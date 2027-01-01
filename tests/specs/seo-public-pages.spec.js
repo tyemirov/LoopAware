@@ -487,3 +487,16 @@ test('privacy page discloses retained feedback network metadata separately from 
   await expect(page.locator('main')).toContainText('The User-Agent contains browser and device information.');
   await expect(page.locator('main')).toContainText('These fields follow the same retention and deletion policy as the feedback message.');
 });
+
+test('the plan page stays out of search and offers the three prices', async ({ request }) => {
+  const response = await request.get('/plan/');
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('<meta name="robots" content="noindex');
+  for (const price of ['$39', '$99', '$49']) {
+    expect(html).toContain(price);
+  }
+  expect(html).toContain('src="/plan.js"');
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).not.toContain('/plan/');
+});

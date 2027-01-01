@@ -42,6 +42,8 @@ const (
 	apiRoutePrefix                    = "/api"
 	apiRouteMe                        = "/me"
 	apiRouteMeAvatar                  = "/me/avatar"
+	apiRouteBilling                   = "/billing"
+	apiRouteBillingCheckouts          = "/billing/checkouts"
 	apiRouteSites                     = "/sites"
 	apiRouteSiteUpdate                = "/sites/:id"
 	apiRouteSiteTeamMembers           = "/sites/:id/team"
@@ -308,7 +310,11 @@ func (application *ServerApplication) runCommand(command *cobra.Command, argumen
 	if originErr != nil {
 		logger.Fatal("cors_origin", zap.Error(originErr))
 	}
-	registerBackendRoutes(router, authManager, publicHandlers, siteHandlers, trafficReportHandlers, siteHealthHandlers, sentryHandlers, widgetTestHandlers, subscribeTestHandlers, authenticatedOrigin)
+	billingHandlers, billingErr := newBillingHandlers(database, logger, serverConfig.Billing, authenticatedOrigin)
+	if billingErr != nil {
+		return billingErr
+	}
+	registerBackendRoutes(router, authManager, publicHandlers, siteHandlers, trafficReportHandlers, siteHealthHandlers, sentryHandlers, widgetTestHandlers, subscribeTestHandlers, billingHandlers, authenticatedOrigin)
 
 	httpServer := &http.Server{
 		Addr:              serverConfig.ApplicationAddress,

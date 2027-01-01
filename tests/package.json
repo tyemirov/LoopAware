@@ -29,6 +29,7 @@
     "test:aggregate": "playwright test -c playwright.ui.config.js specs/dashboard-aggregate.spec.js",
     "test:resource-pages": "playwright test -c playwright.ui.config.js specs/seo-public-pages.spec.js --grep \"resource pages are crawlable and internally linked\"",
     "test:privacy": "playwright test -c playwright.ui.config.js specs/seo-public-pages.spec.js --grep \"privacy page discloses retained feedback network metadata\"",
+    "test:plan-page": "playwright test -c playwright.ui.config.js specs/plan-page.spec.js",
     "test:surface-parity": "playwright test -c playwright.ui.config.js specs/dashboard-surface-parity.spec.js"
   },
   "devDependencies": {

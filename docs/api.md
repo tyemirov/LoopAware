@@ -23,6 +23,8 @@ For aggregate sites, it reports all retained accepted-request counts.
 | Method  | Path                                  | Role        | Description                                                                                             |
 |---------|---------------------------------------|-------------|---------------------------------------------------------------------------------------------------------|
 | `GET`   | `/api/me`                             | any         | Current account metadata (email, name, `role`, `avatar.url`)                                            |
+| `GET`   | `/api/billing`                        | any         | Current plan and the public checkout settings. `enabled` is `false` when this installation does not sell plans |
+| `POST`  | `/api/billing/checkouts`              | any         | Create or reopen a Paddle checkout for `plan` (`pro`, `business`, or `business_founding`) and return `transaction_id` |
 | `GET`   | `/api/sites`                          | any         | Sites visible to the caller. Each row includes `access_role` (`admin` or `team_member`)                  |
 | `POST`  | `/api/sites`                          | any         | Create a site (`name` and `allowed_origin` required. `owner_email` defaults to the caller)                                        |
 | `PATCH` | `/api/sites/:id`                      | manager | Update name, origins, widget settings, or ownership                                                       |

@@ -29,8 +29,11 @@ const (
 
 	defaultTrafficReportSchedulerInterval = 15 * time.Minute
 	defaultTrafficReportSchedulerRetries  = 5
-	trafficReportTopPagesLimit            = 10
-	trafficReportStatusDispatchFailed     = "dispatch failed"
+	// trafficReportSchedulerConcurrency exceeds the number of reports that can be
+	// due together, because a scan postpones every report that finds no free slot.
+	trafficReportSchedulerConcurrency = 1024
+	trafficReportTopPagesLimit        = 10
+	trafficReportStatusDispatchFailed = "dispatch failed"
 )
 
 //go:embed templates/traffic_report_email.txt
@@ -744,6 +747,7 @@ func NewTrafficReportScheduler(database *gorm.DB, logger *zap.Logger, statsProvi
 		Logger:        slog.Default(),
 		Interval:      interval,
 		MaxRetries:    maxRetries,
+		Concurrency:   trafficReportSchedulerConcurrency,
 		SuccessStatus: model.TrafficReportStatusSent,
 		FailureStatus: model.TrafficReportStatusFailed,
 	})
