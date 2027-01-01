@@ -1,6 +1,6 @@
 # LoopAware
 
-[![CI](https://github.com/tyemirov/loopaware/actions/workflows/ci.yml/badge.svg)](https://github.com/tyemirov/loopaware/actions/workflows/ci.yml)
+[![Unit tests](https://github.com/tyemirov/loopaware/actions/workflows/unit-tests.yml/badge.svg)](https://github.com/tyemirov/loopaware/actions/workflows/unit-tests.yml)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue)](LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/tyemirov/loopaware)](https://github.com/tyemirov/loopaware/releases)
 **Customer feedback, traffic reports, and site health in one dashboard.**
@@ -103,10 +103,11 @@ After you install the development prerequisites, use the repository Make targets
 ```bash
 make test
 make lint
-make ci
+make github-workflow-check
 ```
 
-These commands validate the source with automated tests.
+GitHub runs the unit suite on every pull request and each push to `master`.
+See [development and validation](docs/development.md#development-workflow) for focused integration checks.
 Hosted deployment, package publication, and mobile store availability require their own operation results.
 The manifest selects internal TestFlight and Google Play tracks for the operator app.
 The operator app is separate from the React Native feedback client embedded in customer apps.

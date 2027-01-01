@@ -3998,6 +3998,20 @@ Pull request delivery remains separate.
   Exercise both the obsolete unique index and the current index with populated file-backed databases. Verify schedule preservation, multiple reports for one user, uniqueness within one report and zero repeated changes to the current index on reopening.
 
   Resolved (2027-01-01): Replaced the unconditional drop in internal/storage/database.go with a transactional gormigrate step in portfolio_index_migration.go. Updated go.mod, go.sum, docs/setup.md, portfolio_index_migration_test.go and schema_startup_test.go. Both historical names and the current lookup passed file-backed checks for preserved schedules, uniqueness, rollback, retry and no schema changes on repeat starts. CGO-disabled tests, race checks, unit tests, lint, 57 API cases and 23 dashboard cases passed.
+- [x] [B346] Keep full CI out of GitHub Actions while preserving the required unit check.
+  Goal:
+  Run the complete unit suite for every pull request and each push to master. Reserve full CI and the complete integration suite for authorized delivery.
+
+  Evidence:
+  Governor reports ci.yml because the workflow invokes a dynamic Make target. The Go CI matrix covers all four CI groups, including all three integration shards. Both B345 and its merge triggered the matrix. The branch requires the test status that the matrix supplies. The workflow auditor and mobile config validator require this obsolete workflow.
+
+  Requirements:
+  Keep the required test status on the read-only unit workflow, with an unconditional make test and pinned actions. Remove the hosted full suite and correct its consumers, tests and guidance. Preserve the complete Make gate and the existing delivery setting from I056.
+
+  Validation:
+  Reproduce Governor's failure. Check the workflow and its negative cases, the mobile config checks, first-failure behavior, make test, Governor consistency and the tracker. Verify that the required status is supplied by the unit job.
+
+  Resolved (2027-01-01): The unit workflow reports the required test status directly. Removed the full GitHub matrix and its installer scripts. The integration runner rejects obsolete shard selection. The Make gate and I056 remain in place. Governor, make test, github-workflow-check, both focused first-failure checks, mobile-check, mobile-prepared-tracking-check, mobile-adapter-check, test-integration-runner and the named traffic API tests passed.
 
 
 ## Improvements

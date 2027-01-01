@@ -10,6 +10,11 @@ cleanup_diagnostic_file=""
 cleanup_readiness_dir=""
 cleanup_complete=0
 
+if [[ -n "${LOOPAWARE_TEST_SHARD:-}" ]]; then
+  echo "LOOPAWARE_TEST_SHARD is unsupported. Select a named suite with LOOPAWARE_TEST_SUITE." >&2
+  exit 2
+fi
+
 export LOOPAWARE_TEST_NETWORK_PREFIX="${LOOPAWARE_TEST_NETWORK_PREFIX-10.203.242}"
 network_octet='(0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])'
 network_prefix_pattern="^10\.${network_octet}\.${network_octet}$"
@@ -271,8 +276,4 @@ elif ! (cd "${repo_root}/tests" && node --input-type=module -e "import { chromiu
   npm --prefix "${repo_root}/tests" exec -- playwright install chromium
 fi
 integration_suite=${LOOPAWARE_TEST_SUITE:-test:all}
-suite_arguments=()
-if [[ -n "${LOOPAWARE_TEST_SHARD:-}" ]]; then
-  suite_arguments=(-- "--shard=${LOOPAWARE_TEST_SHARD}")
-fi
-env -u NO_COLOR npm --prefix "${repo_root}/tests" run "${integration_suite}" "${suite_arguments[@]}"
+env -u NO_COLOR npm --prefix "${repo_root}/tests" run "${integration_suite}"

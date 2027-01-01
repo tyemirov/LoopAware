@@ -1,56 +1,38 @@
-# Hosted Mobile Checks
+# Mobile validation
 
-The `Mobile checks` job uses Node.js 24, Python 3.13, and Temurin Java 21.
-The job installs `uv==0.12.19` with Python's pip before the deployment policy tests.
-The version is fixed to the qualified [official uv release](https://github.com/astral-sh/uv/releases/tag/0.12.19).
-The canonical `ci-mobile` target includes `make deployment-npm-visibility-check`.
-These tests use the selected physical Gateway executable and synthetic inputs.
-The checked-in Gradle wrapper supplies Gradle for the generated signing check.
-After Java setup, the job installs official Google `bundletool` 1.18.3 and verifies its version.
-A dependency-free npm launcher forwards arguments to the published JAR through the selected Java runtime.
-The job adds its installation directory through `GITHUB_PATH`. The download uses no private credential.
-The pinned artifact comes from the [official Google release](https://github.com/google/bundletool/releases/tag/1.18.3).
-The SDK checks Node, npm, Java, and bundletool before the controlled Gradle boundary.
-This signing fixture stops before bundle compilation and does not require Android SDK build tools.
-The hosted runner does not supply `fwd`. The job installs the latest published `linux-amd64` release before `make ci-mobile` and verifies the GitHub asset digest before extraction.
-The repository does not select or require an `fwd` version.
-The installer uses the synthetic signing fixture manifest and synthetic inputs.
-The application deployment manifest and private inputs stay unchanged.
+## GitHub Actions
 
-## Release Access
+The `Unit tests` workflow runs `make test` for every pull request and each push to `master`.
+The required `test` job runs the Go suite, the mobile API boundary tests and the app flow tests.
+It uses Node.js 24 and the mobile lockfile for the npm cache.
+The job requires no private credentials, native build tools or live services.
 
-Set the repository Actions secret `MPRLAB_GATEWAY_READ_TOKEN` before the hosted job runs.
-Use a credential limited to `MarcoPoloResearchLab/fwd` with repository `Contents: read` permission.
-GitHub documents this permission for [release asset downloads](https://docs.github.com/en/rest/releases/assets#get-a-release-asset).
-The workflow supplies this credential only to the runtime setup step as `GH_TOKEN`.
-The setup step requires this credential and does not select another token.
-Keep the credential value in Actions secrets.
-The configured credential expires on January 25, 2027. Rotate `MPRLAB_GATEWAY_READ_TOKEN` before that date.
+Run `make github-workflow-check` to verify the triggers, action pins, permissions,
+unit command and failure handling. This check uses `uv` to load the YAML parser.
 
-## Validation
+## Local checks
 
-Run `make github-workflow-check` for the trusted action declarations, immutable pins, and required CI gates.
-Run `make mobile-ci-gateway-check` for the synthetic download and installer argument contract.
-Run `make mobile-ci-bundletool-check` for download and installation failure handling.
-Run `make mobile-adapter-check` with the selected installed Gateway for the real SDK and generated Gradle boundary.
-The synthetic setup test does not establish actual GitHub access or Linux runtime installation.
-The hosted job must verify those operations with the approved read credential.
+Run `make test-mobile-unit` for the mobile unit suite.
+Use `make mobile-check` to include configuration validation, the image size audit and type checks.
+Use `make mobile-adapter-check` for the installed Gateway and generated Gradle signing checks.
+These checks use synthetic inputs. The signing fixture stops before bundle compilation.
 
-## First Failure
+For the adapter checks, supply the `fwd` command from the environment, Java 21 and
+Google [bundletool 1.18.3](https://github.com/google/bundletool/releases/tag/1.18.3).
+The checked-in Gradle wrapper supplies Gradle.
 
-Run `make ci` or one declared `ci-*` group without parallel Make stages or keep-going options.
-CI rejects those options before application recipes run. Go and Node retain their native test concurrency.
-The hosted matrix stops sibling jobs after a job fails. The three integration shards remain unchanged.
+`make deployment-npm-visibility-check` tests the [npm publication policy](../docs/npm-publication.md#deployment-policy-checks).
+It uses the installed Gateway and `uv` with Python 3.13, Ansible Core 2.19.8 and pytest 9.0.2.
 
-Static checks qualify the repository-owned Node adapter and Go monitor through public failure fixtures.
-The Go monitor uses its own selected toolchain and native JSON events.
-It closes only its owned process group and retains the first failure diagnostic.
-Hosted Backend checks do not require an installed Gateway for this monitor.
+## First failure
 
-Mobile checks qualify pytest through its public Make recipe before the npm visibility tests.
-The public tool prerequisite fixes Ansible Core 2.19.8 and pytest 9.0.2 under Python 3.13.
-Its isolated environment uses public PyPI without private inputs.
-Integration checks qualify browser cleanup and the shared Playwright failure limit before application browser tests.
-Both browser paths use the existing browser installation target and declared channel.
-Expected negative fixture outcomes do not count as failures of the outer qualification test.
-The outer test stops on its first unexpected result and then completes owned cleanup.
+The [full CI policy](POLICY.md#confident-programming) reserves the complete gate and integration suite
+for authorized delivery. The [deployment manifest](../docs/deployment.md#gateway-execution) currently disables the CI stage.
+The Make gate retains the static, backend, mobile and integration groups.
+It rejects parallel stages and keep-going options. Go and Node retain their native test concurrency.
+
+Static checks exercise the Node adapter and Go monitor with controlled failures.
+The Go monitor reads native JSON events and closes its own process group.
+Mobile checks exercise pytest before the npm visibility tests.
+Integration checks verify browser cleanup and the Playwright failure limit before the browser tests.
+Each fixture checks the original diagnostic and completes its own cleanup.

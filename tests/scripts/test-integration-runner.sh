@@ -192,8 +192,22 @@ for removal_phase in parent guardian; do
 done
 : > "${docker_log}"
 
-LOOPAWARE_FAKE_DOCKER_LOG="${docker_log}" \
+set +e
+runner_output="$(LOOPAWARE_FAKE_DOCKER_LOG="${docker_log}" \
   LOOPAWARE_TEST_SHARD=2/3 \
+  LOOPAWARE_TEST_SUITE=test:all \
+  LOOPAWARE_PLAYWRIGHT_CHANNEL=chrome \
+  PATH="${fake_bin}:${PATH}" "${script_dir}/run-integration.sh" 2>&1)"
+runner_status=$?
+set -e
+if [[ "${runner_status}" -eq 0 || "${runner_output}" != *"LOOPAWARE_TEST_SHARD"* || -s "${docker_log}" || -e "${lock_dir}" ]]; then
+  echo "Expected the obsolete shard setting to fail before starting the integration stack." >&2
+  cat "${docker_log}" >&2
+  exit 1
+fi
+
+LOOPAWARE_FAKE_DOCKER_LOG="${docker_log}" \
+  LOOPAWARE_TEST_SUITE=test:all \
   LOOPAWARE_PLAYWRIGHT_CHANNEL=chrome \
   PATH="${fake_bin}:${PATH}" \
   "${script_dir}/run-integration.sh"
@@ -203,6 +217,7 @@ if [[ -e "${lock_dir}" ]]; then
 fi
 
 LOOPAWARE_FAKE_DOCKER_LOG="${docker_log}" \
+  LOOPAWARE_TEST_SUITE=test:traffic-api \
   LOOPAWARE_PLAYWRIGHT_CHANNEL=chrome \
   PATH="${fake_bin}:${PATH}" \
   "${script_dir}/run-integration.sh"
@@ -216,10 +231,13 @@ if ! grep -F -- "-p loopaware-integration up --build --wait --wait-timeout 60" "
   cat "${docker_log}" >&2
   exit 1
 fi
-if ! grep -F -- "run test:all -- --shard=2/3" "${docker_log}" >/dev/null; then
-  echo "Expected the integration runner to pass the selected shard to Playwright." >&2
-  exit 1
-fi
+for selected_suite in test:all test:traffic-api; do
+  if ! grep -Fx -- "npm --prefix ${repo_root}/tests run ${selected_suite}" "${docker_log}" >/dev/null; then
+    echo "Expected the runner to invoke ${selected_suite} without extra arguments." >&2
+    cat "${docker_log}" >&2
+    exit 1
+  fi
+done
 
 : > "${docker_log}"
 set +e

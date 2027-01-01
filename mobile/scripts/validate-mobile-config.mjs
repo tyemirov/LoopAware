@@ -221,9 +221,10 @@ for (const obsoleteTarget of ["release-dry-run:", "publish-dry-run:", "deploy-dr
   assert(!makefile.includes(obsoleteTarget), `mobile_makefile_obsolete_target: ${obsoleteTarget}`);
 }
 
-const workflow = readText(".github/workflows/ci.yml");
-assert(workflow.includes("mobile/**"), "mobile_ci_missing_path_filter");
-assert(workflow.includes("mobile/package-lock.json"), "mobile_ci_missing_lockfile_cache");
+const workflow = readText(".github/workflows/unit-tests.yml");
+assert(workflow.includes("run: make test\n"), "mobile_ci_missing_unit_command");
+assert(makefile.includes("test: test-unit test-mobile-unit\n"), "mobile_ci_missing_unit_suite");
+assert(workflow.includes("cache-dependency-path: mobile/package-lock.json"), "mobile_ci_missing_lockfile_cache");
 
 const tauthConfig = readText("configs/config.tauth.yml");
 assert(tauthConfig.includes("google_native_clients"), "mobile_tauth_missing_native_clients");

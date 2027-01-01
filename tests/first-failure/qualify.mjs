@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { playwrightFirstFailure, matrixFirstFailure, makeFirstFailure, goFirstFailure, goResistant, goControls, goCleanupError, firstGoFailure } from './frameworks.mjs';
+import { playwrightFirstFailure, workflowFirstFailure, makeFirstFailure, goFirstFailure, goResistant, goControls, goCleanupError, firstGoFailure } from './frameworks.mjs';
 
 import { composeFirstFailure } from './compose.mjs';
 
@@ -330,7 +330,7 @@ try {
   else if (scenario === 'compose-main-cleanup-error') await composeFirstFailure({ repository, owner, invoke, absent, results, cleanupFailure: 'main' });
   else if (scenario === 'pytest-first-failure') await pytestFirstFailure();
   else if (scenario === 'playwright-first-failure') await playwrightFirstFailure({ repository, owner, invoke, absent, results });
-  else if (scenario === 'matrix-first-failure') await matrixFirstFailure({ repository, owner, invoke, results });
+  else if (scenario === 'workflow-first-failure') await workflowFirstFailure({ repository, owner, invoke, results });
   else if (scenario === 'make-first-failure') await makeFirstFailure({ repository, owner, invoke, absent, results });
   else if (scenario === 'go-receipt-channels') await goReceiptChannels();
   else if (scenario === 'go-first-failure') await goFirstFailure({ repository, owner, invoke, absent, results, referenceNative });
