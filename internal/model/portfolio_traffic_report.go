@@ -19,18 +19,18 @@ var ErrInvalidPortfolioTrafficReportDefinition = errors.New("invalid_portfolio_t
 
 // PortfolioTrafficReportDefinition captures one saved cross-site traffic report.
 type PortfolioTrafficReportDefinition struct {
-	ID        string    `gorm:"primaryKey;size:36"`
-	UserEmail string    `gorm:"not null;size:320;index"`
-	Name      string    `gorm:"not null;size:120"`
+	ID        string    `gorm:"primaryKey"`
+	UserEmail string    `gorm:"not null;index"`
+	Name      string    `gorm:"not null"`
 	CreatedAt time.Time `gorm:"autoCreateTime"`
 	UpdatedAt time.Time `gorm:"autoUpdateTime"`
 }
 
 // PortfolioTrafficReportDefinitionSite captures one site included in a saved report.
 type PortfolioTrafficReportDefinitionSite struct {
-	ID        string    `gorm:"primaryKey;size:36"`
-	ReportID  string    `gorm:"not null;size:36;index;uniqueIndex:idx_portfolio_report_site,priority:1"`
-	SiteID    string    `gorm:"not null;size:36;index;uniqueIndex:idx_portfolio_report_site,priority:2"`
+	ID        string    `gorm:"primaryKey"`
+	ReportID  string    `gorm:"not null;index;uniqueIndex:idx_portfolio_report_site,priority:1"`
+	SiteID    string    `gorm:"not null;index;uniqueIndex:idx_portfolio_report_site,priority:2"`
 	CreatedAt time.Time `gorm:"autoCreateTime"`
 }
 

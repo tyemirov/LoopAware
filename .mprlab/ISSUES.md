@@ -3968,6 +3968,22 @@ Pull request delivery remains separate.
 
   Resolution: The installed Gateway compiles the captured policy and polls simulated observations. Checks retain raw transport and authorization failures, verify the exact recovery times and require exhaustion at 1,443 attempts. All 26 policy tests passed. The matching FWD Go publication tests verified the native response handling.
   Changed files: tests/deployment/test_npm_visibility.py and docs/npm-publication.md.
+- [x] [B344] Prevent GORM from rebuilding unchanged SQLite tables at API startup.
+  Goal:
+  Restart the API against a populated, unchanged database without copying tables or rebuilding their indexes.
+
+  Evidence:
+  Release 27.101.91417 took about 101 seconds to start listening. The proxy returned 502 during initialization. GORM copied 8,999 visits in 21.7 seconds and recreated 14 visit indexes in 38.1 seconds. The models had not changed.
+  After B339, the SQLite driver reports an unbounded text length for populated fields. GORM compares that length with the declared size of required text fields, including SiteVisit.SiteID. It repeatedly requests column changes that leave the same SQLite text type.
+  With CGO disabled, populate a file with a site and 8,999 visits. Close the pool, reopen it with storage.OpenDatabase and run storage.AutoMigrate. Each of four starts after the driver change and three restarts of a freshly created file copied sites five times and site_visits once. Removing the six size hints in a diagnostic overlay stopped those copies. Other populated models can expose the same mismatch.
+
+  Requirements:
+  Keep the modernc driver, single connection, domain validation and legitimate schema migrations. Make repeat initialization of populated models preserve records, constraints, indexes and relationships without needless table copies.
+
+  Validation:
+  Add a file-backed startup regression to the focused traffic tests. Exercise current and previously populated schemas, including other affected models. Verify the operations GORM performs on repeated starts and count all visits after reopening. Verify that a real schema change is still applied.
+
+  Resolved (2027-01-01): Removed SQLite text size hints in internal/model while preserving domain validation and indexes. Added parameter-safe startup counts in internal/storage and cmd/server and documented them in docs/setup.md. The file-backed regression reproduced 192 temporary-table operations before the fix. Three populated restarts retained 8,999 visits with no table or visit-index replacements. An older schema gained missing fields and a removed index was repaired. CGO-disabled tests, race checks, unit tests, lint and 57 API cases passed. B345 covers the separate portfolio lookup index.
 
 
 ## Improvements

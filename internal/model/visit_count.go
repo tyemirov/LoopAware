@@ -12,7 +12,7 @@ const (
 
 // SiteVisitCount stores only a site's daily accepted request total.
 type SiteVisitCount struct {
-	SiteID string `gorm:"primaryKey;size:36" json:"site_id"`
-	Date   string `gorm:"primaryKey;size:10" json:"date"`
+	SiteID string `gorm:"primaryKey" json:"site_id"`
+	Date   string `gorm:"primaryKey" json:"date"`
 	Count  int64  `gorm:"not null" json:"count"`
 }

@@ -37,28 +37,28 @@ var (
 
 // SiteVisit captures a single page view.
 type SiteVisit struct {
-	ID                  string `gorm:"primaryKey;size:36"`
-	SiteID              string `gorm:"not null;size:36;index;index:idx_site_visits_site_bot_occurred,priority:1;index:idx_site_visits_site_bot_path,priority:1;index:idx_site_visits_site_bot_visitor,priority:1;index:idx_site_visits_site_bot_resolution,priority:1;index:idx_site_visits_site_bot_viewport,priority:1;index:idx_site_visits_site_bot_timezone,priority:1;index:idx_site_visits_site_bot_locale,priority:1;index:idx_site_visits_site_bot_geo_source,priority:1;index:idx_site_visits_site_bot_geo_country,priority:1"`
-	URL                 string `gorm:"size:500"`
-	Path                string `gorm:"size:300;index;index:idx_site_visits_site_bot_path,priority:3"`
-	VisitorID           string `gorm:"size:36;index;index:idx_site_visits_site_bot_visitor,priority:3"`
-	IP                  string `gorm:"size:64"`
-	UserAgent           string `gorm:"size:400"`
-	Referrer            string `gorm:"size:500"`
+	ID                  string `gorm:"primaryKey"`
+	SiteID              string `gorm:"not null;index;index:idx_site_visits_site_bot_occurred,priority:1;index:idx_site_visits_site_bot_path,priority:1;index:idx_site_visits_site_bot_visitor,priority:1;index:idx_site_visits_site_bot_resolution,priority:1;index:idx_site_visits_site_bot_viewport,priority:1;index:idx_site_visits_site_bot_timezone,priority:1;index:idx_site_visits_site_bot_locale,priority:1;index:idx_site_visits_site_bot_geo_source,priority:1;index:idx_site_visits_site_bot_geo_country,priority:1"`
+	URL                 string
+	Path                string `gorm:"index;index:idx_site_visits_site_bot_path,priority:3"`
+	VisitorID           string `gorm:"index;index:idx_site_visits_site_bot_visitor,priority:3"`
+	IP                  string
+	UserAgent           string
+	Referrer            string
 	IsBot               bool   `gorm:"not null;default:false;index;index:idx_site_visits_site_bot_occurred,priority:2;index:idx_site_visits_site_bot_path,priority:2;index:idx_site_visits_site_bot_visitor,priority:2;index:idx_site_visits_site_bot_resolution,priority:2;index:idx_site_visits_site_bot_viewport,priority:2;index:idx_site_visits_site_bot_timezone,priority:2;index:idx_site_visits_site_bot_locale,priority:2;index:idx_site_visits_site_bot_geo_source,priority:2;index:idx_site_visits_site_bot_geo_country,priority:2"`
-	ScreenResolution    string `gorm:"size:20;index:idx_site_visits_site_bot_resolution,priority:3"`
-	Viewport            string `gorm:"size:20;index:idx_site_visits_site_bot_viewport,priority:3"`
-	Timezone            string `gorm:"size:60;index:idx_site_visits_site_bot_timezone,priority:3"`
+	ScreenResolution    string `gorm:"index:idx_site_visits_site_bot_resolution,priority:3"`
+	Viewport            string `gorm:"index:idx_site_visits_site_bot_viewport,priority:3"`
+	Timezone            string `gorm:"index:idx_site_visits_site_bot_timezone,priority:3"`
 	TimezoneContextOnly bool   `gorm:"not null;default:false"`
-	Locale              string `gorm:"size:35;index:idx_site_visits_site_bot_locale,priority:3"`
-	GeoSource           string `gorm:"size:30;index:idx_site_visits_site_bot_geo_source,priority:3"`
-	GeoCountry          string `gorm:"size:3;index:idx_site_visits_site_bot_geo_country,priority:3"`
-	GeoRegion           string `gorm:"size:80"`
-	GeoCity             string `gorm:"size:120"`
+	Locale              string `gorm:"index:idx_site_visits_site_bot_locale,priority:3"`
+	GeoSource           string `gorm:"index:idx_site_visits_site_bot_geo_source,priority:3"`
+	GeoCountry          string `gorm:"index:idx_site_visits_site_bot_geo_country,priority:3"`
+	GeoRegion           string
+	GeoCity             string
 	GeoLatitude         float64
 	GeoLongitude        float64
-	PageTitle           string    `gorm:"size:200"`
-	Status              string    `gorm:"size:20"`
+	PageTitle           string
+	Status              string
 	OccurredAt          time.Time `gorm:"not null;index;index:idx_site_visits_site_bot_occurred,priority:3"`
 }
 

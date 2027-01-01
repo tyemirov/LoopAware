@@ -49,27 +49,27 @@ var ErrInvalidSiteHealthMonitor = errors.New("invalid_site_health_monitor")
 
 // SiteHealthMonitor stores one site's current uptime monitor configuration and state.
 type SiteHealthMonitor struct {
-	ID                  string    `gorm:"primaryKey;size:36"`
-	SiteID              string    `gorm:"not null;size:36;uniqueIndex"`
+	ID                  string    `gorm:"primaryKey"`
+	SiteID              string    `gorm:"not null;uniqueIndex"`
 	Enabled             bool      `gorm:"not null;default:false;index"`
-	TargetURL           string    `gorm:"not null;size:500"`
+	TargetURL           string    `gorm:"not null"`
 	IntervalSeconds     int       `gorm:"not null"`
 	TimeoutSeconds      int       `gorm:"not null"`
 	FailureThreshold    int       `gorm:"not null"`
-	RecipientEmail      string    `gorm:"not null;size:320"`
-	RecipientMode       string    `gorm:"not null;size:16;default:manager"`
+	RecipientEmail      string    `gorm:"not null"`
+	RecipientMode       string    `gorm:"not null;default:manager"`
 	RecipientEmails     string    `gorm:"type:text"`
-	Status              string    `gorm:"not null;size:16;default:unknown;index"`
+	Status              string    `gorm:"not null;default:unknown;index"`
 	ConsecutiveFailures int       `gorm:"not null;default:0"`
 	NextCheckAt         time.Time `gorm:"index"`
 	LastCheckedAt       time.Time
 	LastSuccessAt       time.Time
 	LastFailureAt       time.Time
-	LastStatusCode      int    `gorm:"not null;default:0"`
-	LastErrorCode       string `gorm:"size:64"`
-	LastErrorMessage    string `gorm:"size:500"`
-	LastDurationMs      int    `gorm:"not null;default:0"`
-	LastAlertedStatus   string `gorm:"size:16"`
+	LastStatusCode      int `gorm:"not null;default:0"`
+	LastErrorCode       string
+	LastErrorMessage    string
+	LastDurationMs      int `gorm:"not null;default:0"`
+	LastAlertedStatus   string
 	LastAlertedAt       time.Time
 	CreatedAt           time.Time `gorm:"autoCreateTime"`
 	UpdatedAt           time.Time `gorm:"autoUpdateTime"`
@@ -77,15 +77,15 @@ type SiteHealthMonitor struct {
 
 // SiteHealthEvent records health status transitions for a site monitor.
 type SiteHealthEvent struct {
-	ID               string    `gorm:"primaryKey;size:36"`
-	SiteID           string    `gorm:"not null;size:36;index"`
-	MonitorID        string    `gorm:"not null;size:36;index"`
-	Kind             string    `gorm:"not null;size:32;index"`
-	Status           string    `gorm:"not null;size:16"`
-	TargetURL        string    `gorm:"not null;size:500"`
-	HTTPStatus       int       `gorm:"not null;default:0"`
-	ErrorCode        string    `gorm:"size:64"`
-	ErrorMessage     string    `gorm:"size:500"`
+	ID               string `gorm:"primaryKey"`
+	SiteID           string `gorm:"not null;index"`
+	MonitorID        string `gorm:"not null;index"`
+	Kind             string `gorm:"not null;index"`
+	Status           string `gorm:"not null"`
+	TargetURL        string `gorm:"not null"`
+	HTTPStatus       int    `gorm:"not null;default:0"`
+	ErrorCode        string
+	ErrorMessage     string
 	DurationMs       int       `gorm:"not null;default:0"`
 	ConsecutiveFails int       `gorm:"not null;default:0"`
 	CreatedAt        time.Time `gorm:"autoCreateTime;index"`

@@ -35,15 +35,15 @@ var (
 
 // Subscriber captures newsletter/announcement subscriptions for a site.
 type Subscriber struct {
-	ID             string `gorm:"primaryKey;size:36"`
-	SiteID         string `gorm:"not null;size:36;uniqueIndex:idx_subscribers_site_audience_email,priority:1;index:idx_subscribers_site_created,priority:1;index:idx_subscribers_site_status,priority:1"`
-	AudienceKey    string `gorm:"not null;size:80;default:default;uniqueIndex:idx_subscribers_site_audience_email,priority:2"`
-	Email          string `gorm:"not null;size:320;uniqueIndex:idx_subscribers_site_audience_email,priority:3"`
-	Name           string `gorm:"size:200"`
-	SourceURL      string `gorm:"size:500"`
-	IP             string `gorm:"size:64"`
-	UserAgent      string `gorm:"size:400"`
-	Status         string `gorm:"not null;size:16;index;index:idx_subscribers_site_status,priority:2"`
+	ID             string `gorm:"primaryKey"`
+	SiteID         string `gorm:"not null;uniqueIndex:idx_subscribers_site_audience_email,priority:1;index:idx_subscribers_site_created,priority:1;index:idx_subscribers_site_status,priority:1"`
+	AudienceKey    string `gorm:"not null;default:default;uniqueIndex:idx_subscribers_site_audience_email,priority:2"`
+	Email          string `gorm:"not null;uniqueIndex:idx_subscribers_site_audience_email,priority:3"`
+	Name           string
+	SourceURL      string
+	IP             string
+	UserAgent      string
+	Status         string `gorm:"not null;index;index:idx_subscribers_site_status,priority:2"`
 	ConsentAt      time.Time
 	ConfirmedAt    time.Time
 	UnsubscribedAt time.Time

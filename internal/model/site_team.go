@@ -19,10 +19,10 @@ var ErrInvalidSiteTeamMember = errors.New("invalid_site_team_member")
 
 // SiteTeamMember grants one authenticated email read access to one site.
 type SiteTeamMember struct {
-	ID           string    `gorm:"primaryKey;size:36"`
-	SiteID       string    `gorm:"not null;size:36;index;uniqueIndex:idx_site_team_members_site_email,priority:1"`
-	Email        string    `gorm:"not null;size:320;index;uniqueIndex:idx_site_team_members_site_email,priority:2"`
-	AddedByEmail string    `gorm:"size:320"`
+	ID           string `gorm:"primaryKey"`
+	SiteID       string `gorm:"not null;index;uniqueIndex:idx_site_team_members_site_email,priority:1"`
+	Email        string `gorm:"not null;index;uniqueIndex:idx_site_team_members_site_email,priority:2"`
+	AddedByEmail string
 	CreatedAt    time.Time `gorm:"autoCreateTime"`
 	UpdatedAt    time.Time `gorm:"autoUpdateTime"`
 }

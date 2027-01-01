@@ -141,6 +141,13 @@ Each API process uses one pooled connection. Requests wait for that connection a
 The driver controls transactions and releases the connection after a failed commit.
 The API requires `_time_format=sqlite` and `_timezone=UTC` to preserve the date boundaries of traffic reports.
 It supplies these options when absent, rejects conflicting timestamp settings and keeps other connection options.
+GORM checks the schema on every API start. SQLite stores strings as unbounded text.
+Keep length limits in domain validation. A size hint on a text column can make GORM rebuild a populated table on each start.
+The `schema_prepared` log event reports the elapsed milliseconds and counts of observed statements,
+creates, alterations and drops. A table rebuild requires schema changes. Check for a positive statement
+count and zero creates, alterations and drops on an unchanged schema. A drop followed by a
+creation can indicate index replacement even when the final list of indexes is unchanged.
+The open B345 issue accounts for one drop and one creation of the portfolio schedule email index on restart.
 Use the YAML `admins` list for [storage alerts](health.md#storage-alerts).
 
 ### 2. Placeholder inputs
