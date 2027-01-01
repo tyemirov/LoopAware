@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"strings"
 	"text/template"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
 )
@@ -26,6 +26,7 @@ const (
 	portfolioTrafficReportMaxDays        = 30
 	portfolioTrafficReportDefaultName    = "All sites traffic"
 	portfolioTrafficTimeResolutionUTCDay = "utc_day"
+	portfolioCreatedAtColumn             = "created_at"
 
 	errorValueInvalidPortfolioTrafficReport      = "invalid_portfolio_traffic_report"
 	errorValueUnknownPortfolioTrafficReport      = "unknown_portfolio_traffic_report"
@@ -98,23 +99,6 @@ type portfolioTrafficReportEmailTemplateData struct {
 	Sites          []PortfolioTrafficSiteRecord
 }
 
-type portfolioTrendRow struct {
-	Day            string
-	PageViews      int64
-	UniqueVisitors int64
-}
-
-type portfolioCountRow struct {
-	PageViews      int64
-	UniqueVisitors int64
-}
-
-type portfolioSiteCountRow struct {
-	SiteID         string
-	PageViews      int64
-	UniqueVisitors int64
-}
-
 func (handlers *TrafficReportHandlers) GetPortfolioReport(context *gin.Context) {
 	currentUser, ok := handlers.resolvePortfolioUser(context)
 	if !ok {
@@ -137,25 +121,31 @@ func (handlers *TrafficReportHandlers) GetPortfolioReport(context *gin.Context) 
 	var reportDefinition PortfolioTrafficReportDefinitionResponse
 	var sites []model.Site
 	if scope == portfolioTrafficReportScopeVisible {
-		if sitesErr := sitesVisibleToUserQuery(context.Request.Context(), handlers.database, currentUser).Order("created_at desc").Find(&sites).Error; sitesErr != nil {
-			context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		if sitesErr := sitesVisibleToUserQuery(context.Request.Context(), handlers.database, currentUser).
+			Order(clause.OrderByColumn{Column: clause.Column{Name: portfolioCreatedAtColumn}, Desc: true}).Find(&sites).Error; sitesErr != nil {
+			storageUnavailable(context, storageTrafficRead, sitesErr)
 			return
 		}
 		reportDefinition = defaultPortfolioReportDefinition(sites)
 	} else {
 		var reportErr error
 		reportDefinition, sites, reportErr = handlers.resolvePortfolioReportDefinitionSites(context.Request.Context(), currentUser, reportID)
-		if reportErr != nil {
+		if errors.Is(reportErr, gorm.ErrRecordNotFound) {
 			context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownPortfolioTrafficReport})
+			return
+		}
+		if reportErr != nil {
+			storageUnavailable(context, storageTrafficRead, reportErr)
 			return
 		}
 	}
 	report, buildErr := buildPortfolioTrafficReportData(context.Request.Context(), handlers.database, sites, days)
 	if buildErr != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, buildErr)
 		return
 	}
 
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, PortfolioTrafficReportResponse{
 		CountsOnly:         report.CountsOnly,
 		TimeResolution:     report.TimeResolution,
@@ -178,27 +168,28 @@ func (handlers *TrafficReportHandlers) ListPortfolioReports(context *gin.Context
 	}
 	availableSites, sitesErr := handlers.portfolioReportSites(context.Request.Context(), currentUser)
 	if sitesErr != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, sitesErr)
 		return
 	}
-	availableSiteRecords, recordsErr := portfolioSiteRows(context.Request.Context(), handlers.database, availableSites, portfolioTrafficReportDefaultDays)
+	siteCounts, recordsErr := loadPortfolioSiteCounts(context.Request.Context(), handlers.database, availableSites, portfolioTrafficReportDefaultDays)
 	if recordsErr != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, recordsErr)
 		return
 	}
 	definitions, definitionErr := handlers.portfolioReportDefinitions(context.Request.Context(), currentUser.normalizedEmail())
 	if definitionErr != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, definitionErr)
 		return
 	}
 	reports, reportsErr := handlers.toPortfolioReportDefinitionResponses(context.Request.Context(), availableSites, definitions)
 	if reportsErr != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, reportsErr)
 		return
 	}
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, PortfolioTrafficReportDefinitionListResponse{
 		Reports:        reports,
-		AvailableSites: availableSiteRecords,
+		AvailableSites: siteCounts.sites,
 	})
 }
 
@@ -370,8 +361,8 @@ func (handlers *TrafficReportHandlers) portfolioReportSites(ctx context.Context,
 	}
 	var sites []model.Site
 	err := handlers.database.WithContext(ctx).
-		Where("(LOWER(owner_email) = ? OR LOWER(creator_email) = ?)", normalizedEmail, normalizedEmail).
-		Order("created_at desc").
+		Where(managedSiteCondition(normalizedEmail)).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: portfolioCreatedAtColumn}, Desc: true}).
 		Find(&sites).Error
 	if err != nil {
 		return nil, err
@@ -382,8 +373,8 @@ func (handlers *TrafficReportHandlers) portfolioReportSites(ctx context.Context,
 func (handlers *TrafficReportHandlers) portfolioReportDefinitions(ctx context.Context, userEmail string) ([]model.PortfolioTrafficReportDefinition, error) {
 	var definitions []model.PortfolioTrafficReportDefinition
 	err := handlers.database.WithContext(ctx).
-		Where("user_email = ?", strings.ToLower(strings.TrimSpace(userEmail))).
-		Order("created_at asc").
+		Where(map[string]any{"user_email": strings.ToLower(strings.TrimSpace(userEmail))}).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: portfolioCreatedAtColumn}}).
 		Find(&definitions).Error
 	return definitions, err
 }
@@ -414,8 +405,8 @@ func (handlers *TrafficReportHandlers) toPortfolioReportDefinitionResponses(ctx 
 func (handlers *TrafficReportHandlers) portfolioReportDefinitionSiteIDs(ctx context.Context, reportID string) ([]string, error) {
 	var memberships []model.PortfolioTrafficReportDefinitionSite
 	if err := handlers.database.WithContext(ctx).
-		Where("report_id = ?", strings.TrimSpace(reportID)).
-		Order("created_at asc").
+		Where(map[string]any{"report_id": strings.TrimSpace(reportID)}).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: portfolioCreatedAtColumn}}).
 		Find(&memberships).Error; err != nil {
 		return nil, err
 	}
@@ -463,7 +454,7 @@ func (handlers *TrafficReportHandlers) createPortfolioReportDefinition(ctx conte
 
 func (handlers *TrafficReportHandlers) updatePortfolioReportDefinition(ctx context.Context, currentUser *CurrentUser, reportID string, payload portfolioTrafficReportDefinitionRequest) (PortfolioTrafficReportDefinitionResponse, error) {
 	var definition model.PortfolioTrafficReportDefinition
-	if err := handlers.database.WithContext(ctx).First(&definition, "id = ? AND user_email = ?", strings.TrimSpace(reportID), currentUser.normalizedEmail()).Error; err != nil {
+	if err := handlers.database.WithContext(ctx).First(&definition, map[string]any{"id": strings.TrimSpace(reportID), "user_email": currentUser.normalizedEmail()}).Error; err != nil {
 		return PortfolioTrafficReportDefinitionResponse{}, err
 	}
 	updatedDefinition, definitionErr := model.NewPortfolioTrafficReportDefinition(model.PortfolioTrafficReportDefinitionInput{
@@ -486,7 +477,7 @@ func (handlers *TrafficReportHandlers) updatePortfolioReportDefinition(ctx conte
 		if saveErr := tx.Save(&definition).Error; saveErr != nil {
 			return saveErr
 		}
-		if deleteErr := tx.Where("report_id = ?", definition.ID).Delete(&model.PortfolioTrafficReportDefinitionSite{}).Error; deleteErr != nil {
+		if deleteErr := tx.Where(map[string]any{"report_id": definition.ID}).Delete(&model.PortfolioTrafficReportDefinitionSite{}).Error; deleteErr != nil {
 			return deleteErr
 		}
 		return createPortfolioReportDefinitionSites(tx, definition.ID, siteIDs)
@@ -573,7 +564,7 @@ func (handlers *TrafficReportHandlers) resolvePortfolioReportDefinitionSites(ctx
 		return defaultPortfolioReportDefinition(availableSites), availableSites, nil
 	}
 	var definition model.PortfolioTrafficReportDefinition
-	if err := handlers.database.WithContext(ctx).First(&definition, "id = ? AND user_email = ?", strings.TrimSpace(reportID), currentUser.normalizedEmail()).Error; err != nil {
+	if err := handlers.database.WithContext(ctx).First(&definition, map[string]any{"id": strings.TrimSpace(reportID), "user_email": currentUser.normalizedEmail()}).Error; err != nil {
 		return PortfolioTrafficReportDefinitionResponse{}, nil, err
 	}
 	siteIDs, siteErr := handlers.portfolioReportDefinitionSiteIDs(ctx, definition.ID)
@@ -615,7 +606,7 @@ func filterPortfolioReportSitesByID(sites []model.Site, siteIDs []string) []mode
 
 func (handlers *TrafficReportHandlers) findPortfolioSchedule(ctx context.Context, userEmail string, reportID string) (model.PortfolioTrafficReportSchedule, bool, error) {
 	var schedule model.PortfolioTrafficReportSchedule
-	err := handlers.database.WithContext(ctx).First(&schedule, "user_email = ? AND report_id = ?", strings.ToLower(strings.TrimSpace(userEmail)), strings.TrimSpace(reportID)).Error
+	err := handlers.database.WithContext(ctx).First(&schedule, map[string]any{"user_email": strings.ToLower(strings.TrimSpace(userEmail)), "report_id": strings.TrimSpace(reportID)}).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return model.PortfolioTrafficReportSchedule{}, false, nil
 	}
@@ -627,7 +618,7 @@ func (handlers *TrafficReportHandlers) findPortfolioSchedule(ctx context.Context
 
 func (handlers *TrafficReportHandlers) upsertPortfolioSchedule(ctx context.Context, schedule model.PortfolioTrafficReportSchedule) (model.PortfolioTrafficReportSchedule, error) {
 	var existing model.PortfolioTrafficReportSchedule
-	findErr := handlers.database.WithContext(ctx).First(&existing, "user_email = ? AND report_id = ?", schedule.UserEmail, schedule.ReportID).Error
+	findErr := handlers.database.WithContext(ctx).First(&existing, map[string]any{"user_email": schedule.UserEmail, "report_id": schedule.ReportID}).Error
 	if errors.Is(findErr, gorm.ErrRecordNotFound) {
 		if createErr := handlers.database.WithContext(ctx).Create(&schedule).Error; createErr != nil {
 			return model.PortfolioTrafficReportSchedule{}, createErr
@@ -760,34 +751,32 @@ func parsePortfolioTrafficReportDays(rawValue string) (int, error) {
 }
 
 func buildPortfolioTrafficReportData(ctx context.Context, database *gorm.DB, sites []model.Site, days int) (portfolioTrafficReportData, error) {
-	normalizedDays := days
-	if normalizedDays <= 0 {
-		normalizedDays = portfolioTrafficReportDefaultDays
+	if days <= 0 {
+		days = portfolioTrafficReportDefaultDays
 	}
-	if hasAggregateSite(sites) {
-		return buildAggregatePortfolio(ctx, database, sites, normalizedDays)
+	counts, err := loadPortfolioSiteCounts(ctx, database, sites, days)
+	if err != nil {
+		return portfolioTrafficReportData{}, err
 	}
-	siteIDs := portfolioSiteIDs(sites)
-	trend, trendErr := portfolioVisitTrend(ctx, database, siteIDs, normalizedDays)
-	if trendErr != nil {
-		return portfolioTrafficReportData{}, trendErr
+	daily, err := groupedVisitCounts(ctx, database, counts.detailedIDs, counts.start, true)
+	if err != nil {
+		return portfolioTrafficReportData{}, err
 	}
-	siteRows, siteRowsErr := portfolioSiteRows(ctx, database, sites, normalizedDays)
-	if siteRowsErr != nil {
-		return portfolioTrafficReportData{}, siteRowsErr
+	report := portfolioTrafficReportData{
+		CountsOnly: counts.hasAggregate,
+		WindowDays: days,
+		SiteCount:  len(sites),
+		Trend:      counts.trend(daily, days),
+		Sites:      counts.sites,
 	}
-	pageViews, uniqueVisitors, totalsErr := portfolioTotals(ctx, database, siteIDs, normalizedDays)
-	if totalsErr != nil {
-		return portfolioTrafficReportData{}, totalsErr
+	if counts.hasAggregate {
+		report.TimeResolution = portfolioTrafficTimeResolutionUTCDay
 	}
-	return portfolioTrafficReportData{
-		WindowDays:     normalizedDays,
-		SiteCount:      len(sites),
-		PageViews:      pageViews,
-		UniqueVisitors: uniqueVisitors,
-		Trend:          trend,
-		Sites:          siteRows,
-	}, nil
+	for _, site := range report.Sites {
+		report.PageViews += site.VisitCount
+		report.UniqueVisitors += site.UniqueVisitorCount
+	}
+	return report, nil
 }
 
 func portfolioSiteIDs(sites []model.Site) []string {
@@ -799,144 +788,6 @@ func portfolioSiteIDs(sites []model.Site) []string {
 		}
 	}
 	return siteIDs
-}
-
-func portfolioVisitTrend(ctx context.Context, database *gorm.DB, siteIDs []string, days int) ([]VisitTrendPoint, error) {
-	startTime := visitWindowStartTime(days)
-	if days == 1 {
-		return portfolioVisitTrendWindow(ctx, database, siteIDs, startTime)
-	}
-	rowsByDay := make(map[string]portfolioTrendRow)
-	if len(siteIDs) > 0 {
-		var rows []portfolioTrendRow
-		err := database.WithContext(ctx).
-			Model(&model.SiteVisit{}).
-			Select("DATE(occurred_at) as day, COUNT(*) as page_views, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN site_id || ':' || visitor_id END) as unique_visitors").
-			Where("site_id IN ? AND occurred_at >= ? AND is_bot = ?", siteIDs, startTime, false).
-			Group("DATE(occurred_at)").
-			Order("day asc").
-			Scan(&rows).Error
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			dayKey, _, normalizeErr := normalizeVisitTrendMapKey(row.Day)
-			if normalizeErr != nil {
-				return nil, normalizeErr
-			}
-			rowsByDay[dayKey] = row
-		}
-	}
-
-	trend := make([]VisitTrendPoint, 0, days)
-	for dayIndex := 0; dayIndex < days; dayIndex++ {
-		dateValue := startTime.AddDate(0, 0, dayIndex)
-		dayKey := dateValue.Format(visitTrendDayLayout)
-		row := rowsByDay[dayKey]
-		trend = append(trend, VisitTrendPoint{
-			Date:           dayKey,
-			PageViews:      row.PageViews,
-			UniqueVisitors: row.UniqueVisitors,
-		})
-	}
-	return trend, nil
-}
-
-func portfolioVisitTrendWindow(ctx context.Context, database *gorm.DB, siteIDs []string, startTime time.Time) ([]VisitTrendPoint, error) {
-	if len(siteIDs) == 0 {
-		return nil, nil
-	}
-	var rows []portfolioTrendRow
-	err := database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("DATE(occurred_at) as day, COUNT(*) as page_views, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN site_id || ':' || visitor_id END) as unique_visitors").
-		Where("site_id IN ? AND occurred_at >= ? AND is_bot = ?", siteIDs, startTime, false).
-		Group("DATE(occurred_at)").
-		Order("day asc").
-		Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	trend := make([]VisitTrendPoint, 0, len(rows))
-	for _, row := range rows {
-		dayKey, _, normalizeErr := normalizeVisitTrendMapKey(row.Day)
-		if normalizeErr != nil {
-			return nil, normalizeErr
-		}
-		trend = append(trend, VisitTrendPoint{
-			Date:           dayKey,
-			PageViews:      row.PageViews,
-			UniqueVisitors: row.UniqueVisitors,
-		})
-	}
-	return trend, nil
-}
-
-func portfolioTotals(ctx context.Context, database *gorm.DB, siteIDs []string, days int) (int64, int64, error) {
-	if len(siteIDs) == 0 {
-		return 0, 0, nil
-	}
-	startTime := visitWindowStartTime(days)
-	var row portfolioCountRow
-	err := database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("COUNT(*) as page_views, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN site_id || ':' || visitor_id END) as unique_visitors").
-		Where("site_id IN ? AND occurred_at >= ? AND is_bot = ?", siteIDs, startTime, false).
-		Scan(&row).Error
-	if err != nil {
-		return 0, 0, err
-	}
-	return row.PageViews, row.UniqueVisitors, nil
-}
-
-func portfolioSiteRows(ctx context.Context, database *gorm.DB, sites []model.Site, days int) ([]PortfolioTrafficSiteRecord, error) {
-	if hasAggregateSite(sites) {
-		report, err := buildAggregatePortfolio(ctx, database, sites, days)
-		return report.Sites, err
-	}
-	return detailedPortfolioSiteRows(ctx, database, sites, visitWindowStartTime(days))
-}
-
-func detailedPortfolioSiteRows(ctx context.Context, database *gorm.DB, sites []model.Site, startTime time.Time) ([]PortfolioTrafficSiteRecord, error) {
-	if len(sites) == 0 {
-		return nil, nil
-	}
-	siteIDs := portfolioSiteIDs(sites)
-	var rows []portfolioSiteCountRow
-	err := database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("site_id, COUNT(*) as page_views, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN visitor_id END) as unique_visitors").
-		Where("site_id IN ? AND occurred_at >= ? AND is_bot = ?", siteIDs, startTime, false).
-		Group("site_id").
-		Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-
-	countsBySiteID := make(map[string]portfolioSiteCountRow, len(rows))
-	for _, row := range rows {
-		countsBySiteID[row.SiteID] = row
-	}
-
-	records := make([]PortfolioTrafficSiteRecord, 0, len(sites))
-	for _, site := range sites {
-		counts := countsBySiteID[site.ID]
-		records = append(records, PortfolioTrafficSiteRecord{
-			SiteID:             site.ID,
-			SiteName:           strings.TrimSpace(site.Name),
-			VisitCount:         counts.PageViews,
-			UniqueVisitorCount: counts.UniqueVisitors,
-		})
-	}
-	sort.Slice(records, func(leftIndex int, rightIndex int) bool {
-		left := records[leftIndex]
-		right := records[rightIndex]
-		if left.VisitCount == right.VisitCount {
-			return strings.ToLower(left.SiteName) < strings.ToLower(right.SiteName)
-		}
-		return left.VisitCount > right.VisitCount
-	})
-	return records, nil
 }
 
 func buildPortfolioTrafficReportEmail(ctx context.Context, database *gorm.DB, schedule model.PortfolioTrafficReportSchedule) (trafficReportEmail, error) {
@@ -976,8 +827,8 @@ func portfolioTrafficReportEmailSites(ctx context.Context, database *gorm.DB, sc
 	if reportID == "" || reportID == model.PortfolioTrafficReportDefaultID {
 		var sites []model.Site
 		if err := database.WithContext(ctx).
-			Where("(LOWER(owner_email) = ? OR LOWER(creator_email) = ?)", userEmail, userEmail).
-			Order("created_at desc").
+			Where(managedSiteCondition(userEmail)).
+			Order(clause.OrderByColumn{Column: clause.Column{Name: portfolioCreatedAtColumn}, Desc: true}).
 			Find(&sites).Error; err != nil {
 			return "", nil, err
 		}
@@ -985,11 +836,11 @@ func portfolioTrafficReportEmailSites(ctx context.Context, database *gorm.DB, sc
 	}
 
 	var definition model.PortfolioTrafficReportDefinition
-	if err := database.WithContext(ctx).First(&definition, "id = ? AND user_email = ?", reportID, userEmail).Error; err != nil {
+	if err := database.WithContext(ctx).First(&definition, map[string]any{"id": reportID, "user_email": userEmail}).Error; err != nil {
 		return "", nil, err
 	}
 	var memberships []model.PortfolioTrafficReportDefinitionSite
-	if err := database.WithContext(ctx).Where("report_id = ?", reportID).Find(&memberships).Error; err != nil {
+	if err := database.WithContext(ctx).Where(map[string]any{"report_id": reportID}).Find(&memberships).Error; err != nil {
 		return "", nil, err
 	}
 	siteIDs := make([]string, 0, len(memberships))
@@ -1003,8 +854,9 @@ func portfolioTrafficReportEmailSites(ctx context.Context, database *gorm.DB, sc
 	}
 	var sites []model.Site
 	if err := database.WithContext(ctx).
-		Where("id IN ? AND (LOWER(owner_email) = ? OR LOWER(creator_email) = ?)", siteIDs, userEmail, userEmail).
-		Order("created_at desc").
+		Where(map[string]any{"id": siteIDs}).
+		Where(managedSiteCondition(userEmail)).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: portfolioCreatedAtColumn}, Desc: true}).
 		Find(&sites).Error; err != nil {
 		return "", nil, err
 	}

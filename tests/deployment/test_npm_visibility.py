@@ -29,6 +29,7 @@ MANIFEST_PATH = Path(__file__).resolve().parents[2] / ".mprlab/deploy/resources.
 RESOURCE = "react-native-client"
 VERIFY_OPERATION = "app_publish.npm.version_verify"
 ARCHIVE_OPERATION = "app_publish.npm.archive_read"
+RECOVERY_ATTEMPTS = [0, 2, 7, 17, 27, 37, 47, 57, 67, 77, 87]
 CAPTURE_VARIABLE = "MPRLAB_LISTENER_EXECUTION_POLICY"
 
 
@@ -351,11 +352,19 @@ def test_bootstrap_capture_uses_manifest_inputs_with_ambient_values(gateway: Gat
 
 @pytest.fixture
 def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) -> Callable:
+    """Exercise captured polling with the installed action and a simulated registry.
+
+    FWD's Go publisher classifies delayed versions and archives. Represent
+    these as pending observations for the action's public until condition.
+    Transport failures and denied requests remain failed module calls.
+    """
     action_module = gateway.action_module
     executable = gateway.executable
     manifest = action_module._contract.mprlab_captured_manifest(json.dumps(capture))["mprlab_resources"]
     publication = next(entry for entry in manifest["targets"]["npm"]["packages"] if entry["id"] == RESOURCE)
     artifact = next(entry for entry in manifest["artifacts"]["npm_packages"] if entry["id"] == publication["artifact"])
+    assert artifact["package"] == "@loopaware/react-native"
+    assert publication["registry"] == "https://registry.npmjs.org/"
 
     def run(*, ready_after: float = 78, error: str = "E404", operation: str = VERIFY_OPERATION) -> tuple[dict, Clock, list[float]]:
         request = {
@@ -382,19 +391,25 @@ def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) ->
             assert module_args == arguments
             calls.append(clock.monotonic())
             if clock.monotonic() < ready_after:
-                return {"rc": 1, "failed": True, "stderr": "npm error code " + error}
-            return {"rc": 0, "stdout": json.dumps(response)}
+                failure = {"rc": 1, "failed": True, "stderr": "npm error code " + error}
+                if (operation, error) in {(VERIFY_OPERATION, "E404"), (ARCHIVE_OPERATION, "ETARGET")}:
+                    return {"visible": False, "registry": failure}
+                return failure
+            return {"visible": True, "rc": 0, "stdout": json.dumps(response)}
 
         loader = DataLoader()
         task = Task.load({"action": "mprlab_network_operation", "args": {
             "operation": operation, "classification": "retry_safe", "module": "ansible.builtin.command",
             "module_args": arguments,
+            "until": {"field": "visible", "values": [True]},
         }}, loader=loader)
         connection = Mock()
         connection._shell.tmpdir = None
         action = action_module.ActionModule(task, connection, PlayContext(), loader, Templar(loader=loader), Mock(), clock=clock)
         monkeypatch.setattr(action, "_execute_module", provider)
         result = action.run(task_vars={})
+        assert result["mprlab_network_operation"] == operation
+        assert len(result["mprlab_network_attempts"]) == len(calls)
         return result, clock, calls
 
     return run
@@ -403,15 +418,23 @@ def observe(gateway: Gateway, capture: dict, monkeypatch: pytest.MonkeyPatch) ->
 def test_accepted_version_becomes_readable_after_processing(observe: Callable) -> None:
     result, _, calls = observe()
     assert result["rc"] == 0, result
+    assert result["visible"] is True
     assert len(calls) > 4
     assert 78 <= calls[-1] < 88
+    assert calls == RECOVERY_ATTEMPTS
 
 
 def test_absent_version_stops_at_attempt_limit(observe: Callable) -> None:
     result, clock, calls = observe(ready_after=float("inf"))
-    assert result["rc"] == 1
+    assert result["failed"] is True
+    assert result["visible"] is False
+    assert result["registry"]["rc"] == 1
+    assert result["registry"]["stderr"] == "npm error code E404"
+    assert result["mprlab_network_stop_reason"] == (
+        f"network_retry.attempt_limit_exhausted: operation={VERIFY_OPERATION} attempts=1443"
+    )
     assert len(calls) == 1443
-    assert calls[-1] == clock.elapsed
+    assert calls[-1] == clock.elapsed == 14_407
 
 
 @pytest.mark.parametrize("error", ["E401", "E403"])
@@ -454,15 +477,17 @@ def test_archive_policy_matches_version_visibility(
 def test_archive_transport_recovers_after_four_attempts(observe: Callable) -> None:
     result, _, calls = observe(operation=ARCHIVE_OPERATION, error="connection reset")
     assert result["rc"] == 0, result
+    assert result["visible"] is True
     assert len(calls) > 4
     assert 78 <= calls[-1] < 88
+    assert calls == RECOVERY_ATTEMPTS
 
 
 def test_archive_transport_stops_at_attempt_limit(observe: Callable) -> None:
     result, clock, calls = observe(operation=ARCHIVE_OPERATION, error="connection reset", ready_after=float("inf"))
     assert result["rc"] == 1
     assert len(calls) == 1443
-    assert calls[-1] == clock.elapsed
+    assert calls[-1] == clock.elapsed == 14_407
 
 
 @pytest.mark.parametrize("error", ["E401", "E403"])
@@ -477,12 +502,20 @@ def test_archive_authentication_errors_stop_immediately(observe: Callable, error
 def test_archive_etarget_recovers_after_four_attempts(observe: Callable) -> None:
     result, _, calls = observe(operation=ARCHIVE_OPERATION, error="ETARGET")
     assert result["rc"] == 0, result
+    assert result["visible"] is True
     assert len(calls) > 4
     assert 78 <= calls[-1] < 88
+    assert calls == RECOVERY_ATTEMPTS
 
 
 def test_archive_etarget_stops_at_attempt_limit(observe: Callable) -> None:
     result, clock, calls = observe(operation=ARCHIVE_OPERATION, error="ETARGET", ready_after=float("inf"))
-    assert result["rc"] == 1
+    assert result["failed"] is True
+    assert result["visible"] is False
+    assert result["registry"]["rc"] == 1
+    assert result["registry"]["stderr"] == "npm error code ETARGET"
+    assert result["mprlab_network_stop_reason"] == (
+        f"network_retry.attempt_limit_exhausted: operation={ARCHIVE_OPERATION} attempts=1443"
+    )
     assert len(calls) == 1443
-    assert calls[-1] == clock.elapsed
+    assert calls[-1] == clock.elapsed == 14_407

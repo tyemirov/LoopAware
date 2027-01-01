@@ -71,7 +71,8 @@ Review the [collection contract](docs/integrations.md#daily-counts) and [privacy
 ## Run it yourself
 
 LoopAware uses a Go API, SQLite, a static frontend, and a native Expo/React Native operator app.
-SQLite is the currently supported database.
+GORM opens SQLite through the modernc driver and queues requests on one pooled connection.
+See [storage settings](docs/setup.md#sqlite-storage) and [storage alerts](docs/health.md#storage-alerts).
 
 The local Docker Compose stack includes these services:
 

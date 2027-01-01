@@ -26,9 +26,6 @@ const (
 	visitTrendDateTimeTZ  = "2006-01-02 15:04:05-07"
 	visitTrendDateTime    = "2006-01-02 15:04:05"
 
-	topPagesCanonicalPathExpression = "CASE WHEN TRIM(path, '/') = '' THEN '/' ELSE RTRIM(path, '/') END"
-	topPagesSelectStatement         = topPagesCanonicalPathExpression + " as path, COUNT(*) as visit_count, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN visitor_id END) as unique_visitor_count"
-
 	defaultVisitAttributionLimit = 10
 	maxVisitAttributionLimit     = 50
 	attributionUTMSourceKey      = "utm_source"
@@ -212,7 +209,7 @@ func (provider *DatabaseSiteStatisticsProvider) FeedbackCount(ctx context.Contex
 		return 0, nil
 	}
 	var count int64
-	err := provider.database.WithContext(ctx).Model(&model.Feedback{}).Where("site_id = ?", siteID).Count(&count).Error
+	err := provider.database.WithContext(ctx).Model(&model.Feedback{}).Where(map[string]any{"site_id": siteID}).Count(&count).Error
 	return count, err
 }
 
@@ -222,7 +219,7 @@ func (provider *DatabaseSiteStatisticsProvider) SubscriberCount(ctx context.Cont
 		return 0, nil
 	}
 	var count int64
-	err := provider.database.WithContext(ctx).Model(&model.Subscriber{}).Where("site_id = ?", siteID).Count(&count).Error
+	err := provider.database.WithContext(ctx).Model(&model.Subscriber{}).Where(map[string]any{"site_id": siteID}).Count(&count).Error
 	return count, err
 }
 
@@ -242,19 +239,13 @@ func (provider *DatabaseSiteStatisticsProvider) visitCount(ctx context.Context, 
 		return 0, nil
 	}
 	var count int64
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Where("site_id = ? AND is_bot = ?", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
-	}
-	err := query.Count(&count).Error
-	if err != nil {
-		return 0, err
+	query := detailedSiteVisits(ctx, provider.database, siteID, startTime)
+	if err := query.Count(&count).Error; err != nil {
+		return 0, trafficStorageError(err)
 	}
 	rows, err := aggregateVisitRows(provider.database.WithContext(ctx), siteID, aggregateStartTime)
 	if err != nil {
-		return 0, err
+		return 0, trafficStorageError(err)
 	}
 	for _, row := range rows {
 		count += row.Count
@@ -278,16 +269,8 @@ func (provider *DatabaseSiteStatisticsProvider) uniqueVisitorCount(ctx context.C
 		return 0, nil
 	}
 	var count int64
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Where("site_id = ? AND visitor_id <> '' AND is_bot = ?", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
-	}
-	err := query.
-		Distinct("visitor_id").
-		Count(&count).Error
-	return count, err
+	err := detailedSiteVisits(ctx, provider.database, siteID, startTime).Where(field.NewString("", "visitor_id").Neq("")).Distinct("visitor_id").Count(&count).Error
+	return count, trafficStorageError(err)
 }
 
 // TopPageStat captures page views and distinct visitors per normalized page.
@@ -315,19 +298,15 @@ func (provider *DatabaseSiteStatisticsProvider) topPages(ctx context.Context, si
 	if limit <= 0 {
 		limit = 10
 	}
-	var results []TopPageStat
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select(topPagesSelectStatement).
-		Where("site_id = ? AND path <> '' AND is_bot = ?", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
+	buckets, err := provider.rankedDimensions(ctx, siteID, "path", startTime, limit, sortOrder)
+	if err != nil {
+		return nil, err
 	}
-	err := query.Group(topPagesCanonicalPathExpression).
-		Order(sortOrder.orderClause("path")).
-		Limit(limit).
-		Scan(&results).Error
-	return results, err
+	results := make([]TopPageStat, 0, len(buckets))
+	for _, bucket := range buckets {
+		results = append(results, TopPageStat{Path: bucket.Value, VisitCount: bucket.VisitCount, UniqueVisitorCount: bucket.UniqueVisitorCount})
+	}
+	return results, nil
 }
 
 type dailyVisitTrendRow struct {
@@ -534,18 +513,15 @@ func (provider *DatabaseSiteStatisticsProvider) visitTrend(ctx context.Context, 
 }
 
 func (provider *DatabaseSiteStatisticsProvider) visitTrendRows(ctx context.Context, siteID string, startTime time.Time) ([]dailyVisitTrendRow, error) {
-	var rows []dailyVisitTrendRow
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("DATE(occurred_at) as day, COUNT(*) as page_views, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN visitor_id END) as unique_visitors").
-		Where("site_id = ? AND is_bot = ?", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
+	groups, err := groupedVisitCounts(ctx, provider.database, []string{siteID}, startTime, true)
+	if err != nil {
+		return nil, err
 	}
-	err := query.Group("DATE(occurred_at)").
-		Order("day asc").
-		Scan(&rows).Error
-	return rows, err
+	rows := make([]dailyVisitTrendRow, len(groups))
+	for i, group := range groups {
+		rows[i] = dailyVisitTrendRow{Day: group.Day, PageViews: group.PageViews, UniqueVisitors: group.UniqueVisitors}
+	}
+	return rows, nil
 }
 
 func visitWindowStartTime(normalizedDays int) time.Time {
@@ -612,18 +588,10 @@ func (provider *DatabaseSiteStatisticsProvider) visitAttribution(ctx context.Con
 
 	normalizedLimit := normalizeVisitAttributionLimit(limit)
 	var rows []visitAttributionRow
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("url, referrer, visitor_id").
-		Where("site_id = ? AND is_bot = ?", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
-	}
-	err := query.Scan(&rows).Error
+	err := detailedSiteVisits(ctx, provider.database, siteID, startTime).Select("url", "referrer", "visitor_id").Find(&rows).Error
 	if err != nil {
-		return VisitAttributionBreakdown{}, err
+		return VisitAttributionBreakdown{}, trafficStorageError(err)
 	}
-
 	sourceCounts := make(map[string]int64)
 	mediumCounts := make(map[string]int64)
 	campaignCounts := make(map[string]int64)
@@ -731,6 +699,10 @@ func topAttributionStats(counts map[string]int64, visitors bucketVisitorCounts, 
 			UniqueVisitorCount: int64(len(visitors[value])),
 		})
 	}
+	return rankTrafficRows(entries, limit, sortOrder)
+}
+
+func rankTrafficRows(entries []AttributionStat, limit int, sortOrder TrafficSort) []AttributionStat {
 	sort.Slice(entries, func(leftIndex int, rightIndex int) bool {
 		if sortOrder.count(entries[leftIndex].VisitCount, entries[leftIndex].UniqueVisitorCount) == sortOrder.count(entries[rightIndex].VisitCount, entries[rightIndex].UniqueVisitorCount) {
 			return entries[leftIndex].Value < entries[rightIndex].Value
@@ -770,18 +742,10 @@ func (provider *DatabaseSiteStatisticsProvider) visitEngagement(ctx context.Cont
 	}
 
 	var rows []visitEngagementRow
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("visitor_id, occurred_at").
-		Where("site_id = ? AND is_bot = ? AND visitor_id <> ''", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
-	}
-	err := query.Scan(&rows).Error
+	err := detailedSiteVisits(ctx, provider.database, siteID, startTime).Select("visitor_id", "occurred_at").Where(field.NewString("", "visitor_id").Neq("")).Find(&rows).Error
 	if err != nil {
-		return VisitEngagementStat{}, err
+		return VisitEngagementStat{}, trafficStorageError(err)
 	}
-
 	aggregateByVisitor := make(map[string]visitorEngagementAggregate)
 	for _, row := range rows {
 		visitorIdentifier := strings.TrimSpace(row.VisitorID)
@@ -886,14 +850,8 @@ func roundVisitEngagementMetric(value float64) float64 {
 }
 
 type visitDimensionCountRow struct {
-	Value              string
-	VisitCount         int64
-	UniqueVisitorCount int64
-}
-
-type viewportCountRow struct {
+	Value      string
 	VisitorID  string
-	Viewport   string
 	VisitCount int64
 }
 
@@ -913,95 +871,103 @@ func (provider *DatabaseSiteStatisticsProvider) deviceBreakdown(ctx context.Cont
 	}
 	normalizedLimit := normalizeDeviceBreakdownLimit(limit)
 
-	resolutionStats, err := provider.topScreenResolutionStats(ctx, siteID, normalizedLimit, startTime, sortOrder)
+	resolutionStats, err := provider.rankedDimensions(ctx, siteID, "screen_resolution", startTime, normalizedLimit, sortOrder)
 	if err != nil {
 		return DeviceBreakdownStat{}, err
 	}
 
-	viewportRows, err := provider.viewportCounts(ctx, siteID, startTime)
-	if err != nil {
-		return DeviceBreakdownStat{}, err
-	}
-
-	deviceCounts := make(map[string]int64)
-	deviceVisitors := make(bucketVisitorCounts)
-	viewportCounts := make(map[string]int64)
-	viewportVisitors := make(bucketVisitorCounts)
-	for _, row := range viewportRows {
-		viewport := strings.TrimSpace(row.Viewport)
+	viewports, devices := make(dimensionTotals), make(dimensionTotals)
+	err = provider.readDimensionCounts(ctx, siteID, "viewport", startTime, func(row visitDimensionCountRow) {
+		viewport := strings.TrimSpace(row.Value)
 		if viewport == "" {
-			continue
+			return
 		}
-		deviceType := classifyDeviceType(viewport)
-		deviceCounts[deviceType] += row.VisitCount
-		deviceVisitors.add(deviceType, row.VisitorID)
-		viewportCounts[viewport] += row.VisitCount
-		viewportVisitors.add(viewport, row.VisitorID)
+		viewports.add(viewport, row)
+		devices.add(classifyDeviceType(viewport), row)
+	})
+	if err != nil {
+		return DeviceBreakdownStat{}, err
 	}
-	return DeviceBreakdownStat{
-		DeviceTypes:    topDeviceTypeStats(deviceCounts, deviceVisitors, sortOrder),
-		TopResolutions: resolutionStats,
-		TopViewports:   topAttributionStats(viewportCounts, viewportVisitors, normalizedLimit, sortOrder),
-	}, nil
+	var types []DeviceTypeStat
+	for _, entry := range devices.rank(len(devices), sortOrder) {
+		types = append(types, DeviceTypeStat{DeviceType: entry.Value, VisitCount: entry.VisitCount, UniqueVisitorCount: entry.UniqueVisitorCount})
+	}
+	return DeviceBreakdownStat{DeviceTypes: types, TopResolutions: resolutionStats, TopViewports: viewports.rank(normalizedLimit, sortOrder)}, nil
 }
 
-func (provider *DatabaseSiteStatisticsProvider) topScreenResolutionStats(ctx context.Context, siteID string, limit int, startTime time.Time, sortOrder TrafficSort) ([]AttributionStat, error) {
-	var rows []visitDimensionCountRow
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("screen_resolution as value, COUNT(*) as visit_count, COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN visitor_id END) as unique_visitor_count").
-		Where("site_id = ? AND is_bot = ? AND screen_resolution <> ''", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
+// Group in SQLite and stream in visitor order. Keep just the last visitor for
+// each normalized bucket, even when one visitor uses several URL variants.
+type dimensionTotals map[string]struct {
+	stat        AttributionStat
+	lastVisitor string
+}
+
+func (totals dimensionTotals) add(key string, row visitDimensionCountRow) {
+	bucket := totals[key]
+	bucket.stat.Value = key
+	bucket.stat.VisitCount += row.VisitCount
+	if row.VisitorID != "" && row.VisitorID != bucket.lastVisitor {
+		bucket.stat.UniqueVisitorCount++
+		bucket.lastVisitor = row.VisitorID
 	}
-	err := query.Group("screen_resolution").
-		Order(sortOrder.orderClause("screen_resolution")).
-		Limit(limit).
-		Scan(&rows).Error
+	totals[key] = bucket
+}
+
+func (totals dimensionTotals) rank(limit int, ranking TrafficSort) []AttributionStat {
+	if len(totals) == 0 {
+		return nil
+	}
+	entries := make([]AttributionStat, 0, len(totals))
+	for _, bucket := range totals {
+		entries = append(entries, bucket.stat)
+	}
+	return rankTrafficRows(entries, limit, ranking)
+}
+
+func (provider *DatabaseSiteStatisticsProvider) readDimensionCounts(ctx context.Context, siteID, dimension string, startTime time.Time, add func(visitDimensionCountRow)) error {
+	key := field.NewString("", dimension)
+	visitor := field.NewString("", "visitor_id")
+	columns := clause.CommaExpression{Exprs: []clause.Expression{key.As("value"), visitor, field.ALL.Count().As("visit_count")}}
+	rows, err := detailedSiteVisits(ctx, provider.database, siteID, startTime).
+		Where(key.Neq("")).
+		Clauses(clause.Select{Expression: columns}).
+		Group("visitor_id").Group(dimension).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: "visitor_id"}}).Rows()
+	if err != nil {
+		return trafficStorageError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var row visitDimensionCountRow
+		if err := provider.database.ScanRows(rows, &row); err != nil {
+			return trafficStorageError(err)
+		}
+		add(row)
+	}
+	return trafficStorageError(rows.Err())
+}
+
+func (provider *DatabaseSiteStatisticsProvider) rankedDimensions(ctx context.Context, siteID, dimension string, startTime time.Time, limit int, ranking TrafficSort) ([]AttributionStat, error) {
+	totals := make(dimensionTotals)
+	err := provider.readDimensionCounts(ctx, siteID, dimension, startTime, func(row visitDimensionCountRow) {
+		key := row.Value
+		if dimension == "path" {
+			key = strings.TrimRight(key, "/")
+			if key == "" {
+				key = "/"
+			}
+		} else {
+			key = strings.TrimSpace(key)
+			if key == "" {
+				return
+			}
+		}
+		totals.add(key, row)
+	})
 	if err != nil {
 		return nil, err
 	}
-	return attributionStatsFromDimensionRows(rows), nil
-}
-
-func (provider *DatabaseSiteStatisticsProvider) viewportCounts(ctx context.Context, siteID string, startTime time.Time) ([]viewportCountRow, error) {
-	var rows []viewportCountRow
-	query := provider.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("viewport, visitor_id, COUNT(*) as visit_count").
-		Where("site_id = ? AND is_bot = ? AND viewport <> ''", siteID, false)
-	if !startTime.IsZero() {
-		query = query.Where("occurred_at >= ?", startTime)
-	}
-	err := query.Group("viewport, visitor_id").
-		Order("visit_count desc, viewport asc").
-		Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	return rows, nil
-}
-
-func attributionStatsFromDimensionRows(rows []visitDimensionCountRow) []AttributionStat {
-	if len(rows) == 0 {
-		return nil
-	}
-	stats := make([]AttributionStat, 0, len(rows))
-	for _, row := range rows {
-		value := strings.TrimSpace(row.Value)
-		if value == "" {
-			continue
-		}
-		stats = append(stats, AttributionStat{
-			Value:              value,
-			VisitCount:         row.VisitCount,
-			UniqueVisitorCount: row.UniqueVisitorCount,
-		})
-	}
-	if len(stats) == 0 {
-		return nil
-	}
-	return stats
+	return totals.rank(limit, ranking), nil
 }
 
 func classifyDeviceType(viewport string) string {
@@ -1033,23 +999,6 @@ func normalizeDeviceBreakdownLimit(limit int) int {
 	return limit
 }
 
-func topDeviceTypeStats(counts map[string]int64, visitors bucketVisitorCounts, sortOrder TrafficSort) []DeviceTypeStat {
-	if len(counts) == 0 {
-		return nil
-	}
-	entries := make([]DeviceTypeStat, 0, len(counts))
-	for deviceType, visitCount := range counts {
-		entries = append(entries, DeviceTypeStat{DeviceType: deviceType, VisitCount: visitCount, UniqueVisitorCount: int64(len(visitors[deviceType]))})
-	}
-	sort.Slice(entries, func(i, j int) bool {
-		if sortOrder.count(entries[i].VisitCount, entries[i].UniqueVisitorCount) == sortOrder.count(entries[j].VisitCount, entries[j].UniqueVisitorCount) {
-			return entries[i].DeviceType < entries[j].DeviceType
-		}
-		return sortOrder.count(entries[i].VisitCount, entries[i].UniqueVisitorCount) > sortOrder.count(entries[j].VisitCount, entries[j].UniqueVisitorCount)
-	})
-	return entries
-}
-
 func (provider *DatabaseSiteStatisticsProvider) LocationDistribution(ctx context.Context, siteID string, limit int, sortOrder TrafficSort) (LocationReport, error) {
 	return provider.locationDistribution(ctx, siteID, limit, time.Time{}, sortOrder)
 }
@@ -1078,7 +1027,7 @@ func (provider *DatabaseSiteStatisticsProvider) locationDistribution(ctx context
 		clause.GroupBy{Columns: groupColumns},
 	).Rows()
 	if err != nil {
-		return LocationReport{}, fmt.Errorf("read location signals for site %s: %w", siteID, err)
+		return LocationReport{}, fmt.Errorf("read location signals for site %s: %w", siteID, trafficStorageError(err))
 	}
 	defer rows.Close()
 
@@ -1093,14 +1042,14 @@ func (provider *DatabaseSiteStatisticsProvider) locationDistribution(ctx context
 			VisitCount int64
 		}
 		if err := provider.database.ScanRows(rows, &group); err != nil {
-			return LocationReport{}, fmt.Errorf("scan location signals for site %s: %w", siteID, err)
+			return LocationReport{}, fmt.Errorf("scan location signals for site %s: %w", siteID, trafficStorageError(err))
 		}
 		if err := rollup.addVisit(visitSignals(group.SiteVisit), provider.ipGeolocation, group.VisitorID, group.VisitCount); err != nil {
 			return LocationReport{}, fmt.Errorf("resolve location for site %s: %w", siteID, err)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return LocationReport{}, fmt.Errorf("read location signals for site %s: %w", siteID, err)
+		return LocationReport{}, fmt.Errorf("read location signals for site %s: %w", siteID, trafficStorageError(err))
 	}
 	return rollup.report(normalizeLocationDistributionLimit(limit), sortOrder), nil
 }

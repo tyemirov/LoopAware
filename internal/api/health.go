@@ -5,20 +5,28 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 // HealthPath is the public readiness resource.
 const HealthPath = "/healthz"
 
-// Health checks local datastore access without customer or provider activity.
+// Health checks a real table read, including time spent waiting for the pool.
 func (h *PublicHandlers) Health(request *gin.Context) {
 	request.Header("Cache-Control", "no-store")
 	probeContext, cancel := context.WithTimeout(request.Request.Context(), time.Second)
 	defer cancel()
-	if err := h.database.WithContext(probeContext).Exec("SELECT 1").Error; err != nil {
-		h.logger.Error("health_probe_failed", zap.Error(err))
+	// A driver ping can succeed during an exclusive file lock. An empty sites
+	// table is healthy, so the read must also succeed when it returns no rows.
+	probe := h.database.Session(&gorm.Session{Context: probeContext, Logger: logger.Discard})
+	var siteIDs []string
+	err := probe.Model(&model.Site{}).Limit(1).Pluck("ID", &siteIDs).Error
+	observeStorage(request, storageHealth, err)
+	if err != nil {
+		h.logger.Error("health_probe_failed")
 		request.JSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
 		return
 	}

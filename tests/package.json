@@ -23,6 +23,8 @@
     "test:api": "playwright test -c playwright.api.config.js",
     "test:all": "playwright test",
     "test:traffic": "playwright test specs/traffic-integration.spec.js",
+    "test:traffic-api": "playwright test -c playwright.api.config.js specs/api-admin.spec.js specs/api-public.spec.js --grep \"admin api visit stats|admin api sites|health endpoint reports the running backend|visit collection endpoint\"",
+    "test:traffic-recovery": "playwright test -c playwright.ui.config.js specs/dashboard-traffic.spec.js specs/dashboard-aggregate.spec.js specs/dashboard-navigation.spec.js specs/dashboard-report-trend.spec.js specs/dashboard-surface-parity.spec.js --grep \"traffic recovery|traffic counts show zero|traffic graphics render|traffic interval selector|fetch failures show traffic error|report definition load failure|aggregate traffic displays|opening another site resets|switching the global report range|single-day aggregate traffic|seven days controls|top pages link|top pages without|location map shows placeholder|device row graph shows placeholder\"",
     "test:report-save": "playwright test -c playwright.ui.config.js specs/dashboard-traffic.spec.js --grep \"consecutive report site changes|settings entry opens all-sites\"",
     "test:aggregate": "playwright test -c playwright.ui.config.js specs/dashboard-aggregate.spec.js",
     "test:resource-pages": "playwright test -c playwright.ui.config.js specs/seo-public-pages.spec.js --grep \"resource pages are crawlable and internally linked\"",

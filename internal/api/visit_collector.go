@@ -1,11 +1,14 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"net/netip"
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -61,11 +64,17 @@ func (h *PublicHandlers) CollectVisit(context *gin.Context) {
 		return
 	}
 
-	var site model.Site
-	if err := h.database.First(&site, &model.Site{ID: siteID}).Error; err != nil {
+	database := h.database.WithContext(context.Request.Context())
+	site, err := lookupTrafficSite(database, siteID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		context.String(http.StatusNotFound, "/* unknown site */")
 		return
 	}
+	if err != nil {
+		storageUnavailable(context, storageSiteLookup, err)
+		return
+	}
+	observeStorage(context, storageSiteLookup, nil)
 
 	if site.TrafficProfile != model.TrafficProfileDetailed {
 		context.JSON(http.StatusConflict, gin.H{jsonKeyError: errorValueTrafficProfileConflict})
@@ -157,13 +166,11 @@ func (h *PublicHandlers) CollectVisit(context *gin.Context) {
 		return
 	}
 
-	if err := h.database.Create(&visit).Error; err != nil {
-		if h.logger != nil {
-			h.logger.Warn("visit_save_failed", zap.Error(err))
-		}
-		context.String(http.StatusInternalServerError, "/* save_failed */")
+	if err := database.Create(&visit).Error; err != nil {
+		storageUnavailable(context, storageVisitSave, err)
 		return
 	}
+	observeStorage(context, storageVisitSave, nil)
 
 	writeVisitPixel(context)
 }

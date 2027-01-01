@@ -16,6 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
+	"gorm.io/gen/field"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	gormlogger "gorm.io/gorm/logger"
@@ -552,7 +553,7 @@ func (handlers *SiteHandlers) CreateSite(context *gin.Context) {
 		return
 	}
 	if !widgetShowMessageInput || !widgetShowSentiment {
-		if err := handlers.database.Model(&model.Site{}).Where("id = ?", site.ID).Updates(map[string]any{
+		if err := handlers.database.Model(&model.Site{}).Where(map[string]any{"id": site.ID}).Updates(map[string]any{
 			"widget_show_message_input":     widgetShowMessageInput,
 			"widget_show_sentiment_buttons": widgetShowSentiment,
 		}).Error; err != nil {
@@ -580,16 +581,25 @@ func (handlers *SiteHandlers) ListSites(context *gin.Context) {
 	var sites []model.Site
 
 	query := sitesVisibleToUserQuery(context.Request.Context(), handlers.database, currentUser)
-	if err := query.Order("created_at desc").Find(&sites).Error; err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+	if err := query.Order(clause.OrderByColumn{Column: clause.Column{Name: "created_at"}, Desc: true}).Find(&sites).Error; err != nil {
+		storageUnavailable(context, storageTrafficRead, err)
 		return
 	}
 
 	responses := make([]siteResponse, 0, len(sites))
 	requestContext := handlers.ginRequestContext(context)
 	requestOrigin := resolveRequestOrigin(context, handlers.widgetBaseURL)
-	countsBySiteID := handlers.listSiteSummaryCounts(requestContext, sites)
-	accessRolesBySiteID := handlers.siteAccessRolesForSites(requestContext, currentUser, sites)
+	countsBySiteID, err := handlers.listSiteSummaryCounts(requestContext, sites)
+	if err != nil {
+		storageUnavailable(context, storageTrafficRead, err)
+		return
+	}
+	accessRolesBySiteID, err := handlers.siteAccessRolesForSites(requestContext, currentUser, sites)
+	if err != nil {
+		storageUnavailable(context, storageTrafficRead, err)
+		return
+	}
+	observeStorage(context, storageTrafficRead, nil)
 	for _, site := range sites {
 		handlers.scheduleFaviconFetch(site)
 		responses = append(responses, handlers.toSiteResponseWithCounts(site, countsBySiteID[site.ID], requestOrigin, accessRolesBySiteID[site.ID]))
@@ -612,7 +622,7 @@ func (handlers *SiteHandlers) UserAvatar(context *gin.Context) {
 	}
 
 	var user model.User
-	if err := handlers.database.First(&user, "email = ?", trimmedEmail).Error; err != nil {
+	if err := handlers.database.First(&user, map[string]any{"email": trimmedEmail}).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			context.AbortWithStatus(http.StatusNotFound)
 			return
@@ -649,7 +659,7 @@ func (handlers *SiteHandlers) SiteFavicon(context *gin.Context) {
 	}
 
 	var site model.Site
-	if err := handlers.database.First(&site, "id = ?", siteIdentifier).Error; err != nil {
+	if err := handlers.database.First(&site, map[string]any{"id": siteIdentifier}).Error; err != nil {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
 		return
 	}
@@ -886,7 +896,7 @@ func (handlers *SiteHandlers) UpdateSite(context *gin.Context) {
 	}
 
 	var site model.Site
-	if err := handlers.database.First(&site, "id = ?", siteIdentifier).Error; err != nil {
+	if err := handlers.database.First(&site, map[string]any{"id": siteIdentifier}).Error; err != nil {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
 		return
 	}
@@ -1038,7 +1048,7 @@ func (handlers *SiteHandlers) DeleteSite(context *gin.Context) {
 	}
 
 	var site model.Site
-	if err := handlers.database.First(&site, "id = ?", siteIdentifier).Error; err != nil {
+	if err := handlers.database.First(&site, map[string]any{"id": siteIdentifier}).Error; err != nil {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
 		return
 	}
@@ -1050,29 +1060,29 @@ func (handlers *SiteHandlers) DeleteSite(context *gin.Context) {
 
 	deleteErr := handlers.database.Transaction(func(transaction *gorm.DB) error {
 		for _, record := range []any{&model.SiteVisit{}, &model.SiteVisitRollup{}, &model.SiteVisitCount{}, &model.Subscriber{}, &model.TrafficReportSchedule{}, &model.PortfolioTrafficReportDefinitionSite{}} {
-			if err := transaction.Where("site_id = ?", site.ID).Delete(record).Error; err != nil {
+			if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(record).Error; err != nil {
 				return err
 			}
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.Feedback{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.Feedback{}).Error; err != nil {
 			return err
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.SiteMobileApp{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.SiteMobileApp{}).Error; err != nil {
 			return err
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.SiteTeamMember{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.SiteTeamMember{}).Error; err != nil {
 			return err
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.SiteHealthEvent{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.SiteHealthEvent{}).Error; err != nil {
 			return err
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.SiteHealthMonitor{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.SiteHealthMonitor{}).Error; err != nil {
 			return err
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.SentryOccurrence{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.SentryOccurrence{}).Error; err != nil {
 			return err
 		}
-		if err := transaction.Where("site_id = ?", site.ID).Delete(&model.SentryIssue{}).Error; err != nil {
+		if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(&model.SentryIssue{}).Error; err != nil {
 			return err
 		}
 		if err := transaction.Delete(&model.Site{ID: site.ID}).Error; err != nil {
@@ -1098,8 +1108,8 @@ func (handlers *SiteHandlers) ListTeamMembers(context *gin.Context) {
 
 	var teamMembers []model.SiteTeamMember
 	if err := handlers.database.WithContext(context.Request.Context()).
-		Where("site_id = ?", site.ID).
-		Order("created_at asc").
+		Where(map[string]any{"site_id": site.ID}).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: "created_at"}}).
 		Find(&teamMembers).Error; err != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
 		return
@@ -1136,7 +1146,7 @@ func (handlers *SiteHandlers) CreateTeamMember(context *gin.Context) {
 
 	var existing model.SiteTeamMember
 	findErr := handlers.database.WithContext(context.Request.Context()).
-		Where("site_id = ? AND email = ?", site.ID, teamMember.Email).
+		Where(map[string]any{"site_id": site.ID, "email": teamMember.Email}).
 		First(&existing).Error
 	if findErr == nil {
 		context.JSON(http.StatusConflict, gin.H{jsonKeyError: errorValueTeamMemberExists})
@@ -1169,7 +1179,7 @@ func (handlers *SiteHandlers) DeleteTeamMember(context *gin.Context) {
 	}
 
 	deleteResult := handlers.database.WithContext(context.Request.Context()).
-		Where("id = ? AND site_id = ?", teamMemberID, site.ID).
+		Where(map[string]any{"id": teamMemberID, "site_id": site.ID}).
 		Delete(&model.SiteTeamMember{})
 	if deleteResult.Error != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueSaveFailed})
@@ -1191,8 +1201,8 @@ func (handlers *SiteHandlers) ListMobileApps(context *gin.Context) {
 
 	var mobileApps []model.SiteMobileApp
 	if err := handlers.database.
-		Where("site_id = ?", site.ID).
-		Order("created_at desc").
+		Where(map[string]any{"site_id": site.ID}).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: "created_at"}, Desc: true}).
 		Find(&mobileApps).Error; err != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
 		return
@@ -1253,7 +1263,7 @@ func (handlers *SiteHandlers) ListMessagesBySite(context *gin.Context) {
 	}
 
 	var site model.Site
-	if err := handlers.database.First(&site, "id = ?", siteIdentifier).Error; err != nil {
+	if err := handlers.database.First(&site, map[string]any{"id": siteIdentifier}).Error; err != nil {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
 		return
 	}
@@ -1265,8 +1275,8 @@ func (handlers *SiteHandlers) ListMessagesBySite(context *gin.Context) {
 
 	var feedbacks []model.Feedback
 	if err := handlers.database.
-		Where("site_id = ?", site.ID).
-		Order("created_at desc").
+		Where(map[string]any{"site_id": site.ID}).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: "created_at"}, Desc: true}).
 		Find(&feedbacks).Error; err != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
 		return
@@ -1360,7 +1370,7 @@ func (handlers *SiteHandlers) VisitStats(context *gin.Context) {
 		total, err = handlers.statsProvider.VisitCountForDays(context.Request.Context(), site.ID, interval.Days())
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 	var unique int64
@@ -1370,7 +1380,7 @@ func (handlers *SiteHandlers) VisitStats(context *gin.Context) {
 		unique, err = handlers.statsProvider.UniqueVisitorCountForDays(context.Request.Context(), site.ID, interval.Days())
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 	var topPages []TopPageStat
@@ -1380,19 +1390,20 @@ func (handlers *SiteHandlers) VisitStats(context *gin.Context) {
 		topPages, err = handlers.statsProvider.TopPagesForDays(context.Request.Context(), site.ID, interval.Days(), 10, sortOrder)
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 	entries, err := handlers.topPageEntries(context.Request.Context(), site, topPages, interval.StartTime())
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, err)
 		return
 	}
 	recentVisits, err := handlers.recentVisits(context.Request.Context(), site.ID, 6, interval.StartTime())
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, VisitStatsResponse{
 		SiteID:             site.ID,
 		Interval:           interval.Value(),
@@ -1443,7 +1454,7 @@ func (handlers *SiteHandlers) VisitTrend(context *gin.Context) {
 		trend, err = handlers.statsProvider.VisitTrend(context.Request.Context(), site.ID, days)
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 	points := make([]VisitTrendPoint, 0, len(trend))
@@ -1455,6 +1466,7 @@ func (handlers *SiteHandlers) VisitTrend(context *gin.Context) {
 		})
 	}
 
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, VisitTrendResponse{
 		SiteID:   site.ID,
 		Interval: interval.Value(),
@@ -1497,10 +1509,11 @@ func (handlers *SiteHandlers) VisitAttribution(context *gin.Context) {
 		breakdown, err = handlers.statsProvider.VisitAttributionForDays(context.Request.Context(), site.ID, interval.Days(), limit, sortOrder)
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, VisitAttributionResponse{
 		SiteID:    site.ID,
 		Interval:  interval.Value(),
@@ -1549,10 +1562,11 @@ func (handlers *SiteHandlers) VisitEngagement(context *gin.Context) {
 		engagement, err = handlers.statsProvider.VisitEngagement(context.Request.Context(), site.ID, days)
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, VisitEngagementResponse{
 		SiteID:                   site.ID,
 		Interval:                 interval.Value(),
@@ -1600,10 +1614,11 @@ func (handlers *SiteHandlers) DeviceBreakdown(context *gin.Context) {
 		breakdown, err = handlers.statsProvider.DeviceBreakdownForDays(context.Request.Context(), site.ID, interval.Days(), limit, sortOrder)
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, DeviceBreakdownResponse{
 		SiteID:         site.ID,
 		Interval:       interval.Value(),
@@ -1648,10 +1663,11 @@ func (handlers *SiteHandlers) LocationDistribution(context *gin.Context) {
 		locations, err = handlers.statsProvider.LocationDistributionForDays(context.Request.Context(), site.ID, interval.Days(), limit, sortOrder)
 	}
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		trafficReadFailed(context, err)
 		return
 	}
 
+	observeStorage(context, storageTrafficRead, nil)
 	context.JSON(http.StatusOK, LocationDistributionResponse{
 		SiteID:            site.ID,
 		Interval:          interval.Value(),
@@ -1674,7 +1690,7 @@ func (handlers *SiteHandlers) recentVisits(ctx context.Context, siteID string, l
 	query := detailedSiteVisits(ctx, handlers.database, siteID, startTime).
 		Order(clause.OrderByColumn{Column: clause.Column{Name: "occurred_at"}, Desc: true})
 	if err := query.Limit(limit).Find(&visits).Error; err != nil {
-		return nil, err
+		return nil, trafficStorageError(err)
 	}
 	entries := make([]VisitLogEntry, 0, len(visits))
 	for _, visit := range visits {
@@ -1753,12 +1769,12 @@ func (handlers *SiteHandlers) ListSubscribers(context *gin.Context) {
 	searchQuery := strings.TrimSpace(context.Query("q"))
 
 	var subscribers []model.Subscriber
-	query := handlers.database.Where("site_id = ?", site.ID)
+	query := handlers.database.Where(map[string]any{"site_id": site.ID})
 	if searchQuery != "" {
 		like := "%" + strings.ToLower(searchQuery) + "%"
-		query = query.Where("(LOWER(email) LIKE ? OR LOWER(name) LIKE ?)", like, like)
+		query = query.Where(clause.Or(field.NewString("", "email").Lower().Like(like), field.NewString("", "name").Lower().Like(like)))
 	}
-	if err := query.Order("created_at desc").Find(&subscribers).Error; err != nil {
+	if err := query.Order(clause.OrderByColumn{Column: clause.Column{Name: "created_at"}, Desc: true}).Find(&subscribers).Error; err != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
 		return
 	}
@@ -1790,7 +1806,7 @@ func (handlers *SiteHandlers) ExportSubscribers(context *gin.Context) {
 	}
 
 	var subscribers []model.Subscriber
-	if err := handlers.database.Where("site_id = ?", site.ID).Order("created_at desc").Find(&subscribers).Error; err != nil {
+	if err := handlers.database.Where(map[string]any{"site_id": site.ID}).Order(clause.OrderByColumn{Column: clause.Column{Name: "created_at"}, Desc: true}).Find(&subscribers).Error; err != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
 		return
 	}
@@ -1832,6 +1848,7 @@ func (handlers *SiteHandlers) ExportTraffic(request *gin.Context) {
 
 	err := handlers.writeTrafficCSV(request, site.ID, interval)
 	if err == nil {
+		observeStorage(request, storageTrafficRead, nil)
 		return
 	}
 	responseStarted := request.Writer.Written()
@@ -1839,13 +1856,16 @@ func (handlers *SiteHandlers) ExportTraffic(request *gin.Context) {
 		handlers.logger.Error("traffic_export_failed", zap.String("site_id", site.ID), zap.Bool("response_started", responseStarted))
 	}
 	if responseStarted {
+		if errors.Is(err, errTrafficStorage) {
+			observeStorage(request, storageTrafficRead, err)
+		}
 		_ = request.Error(http.ErrAbortHandler)
 		request.Abort()
 		return
 	}
 	request.Header("Content-Type", "")
 	request.Header("Content-Disposition", "")
-	request.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+	trafficReadFailed(request, err)
 }
 
 func (handlers *SiteHandlers) writeTrafficCSV(request *gin.Context, siteID string, interval trafficInterval) error {
@@ -1878,7 +1898,7 @@ func (handlers *SiteHandlers) writeTrafficCSV(request *gin.Context, siteID strin
 		// Complete the database read before performing lookups or waiting on the client.
 		var visits []model.SiteVisit
 		if err := query.Find(&visits).Error; err != nil {
-			return fmt.Errorf("read traffic export page: %w", err)
+			return trafficStorageError(err)
 		}
 		for index, visit := range visits {
 			if err := requestContext.Err(); err != nil {
@@ -1988,7 +2008,7 @@ func (handlers *SiteHandlers) UpdateSubscriberStatus(context *gin.Context) {
 	}
 
 	var subscriber model.Subscriber
-	if err := handlers.database.Where("id = ? AND site_id = ?", subscriberID, site.ID).First(&subscriber).Error; err != nil {
+	if err := handlers.database.Where(map[string]any{"id": subscriberID, "site_id": site.ID}).First(&subscriber).Error; err != nil {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSubscription})
 		return
 	}
@@ -2025,7 +2045,7 @@ func (handlers *SiteHandlers) DeleteSubscriber(context *gin.Context) {
 		return
 	}
 
-	deleteResult := handlers.database.Where("id = ? AND site_id = ?", subscriberID, site.ID).Delete(&model.Subscriber{})
+	deleteResult := handlers.database.Where(map[string]any{"id": subscriberID, "site_id": site.ID}).Delete(&model.Subscriber{})
 	if deleteResult.Error != nil {
 		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueSaveFailed})
 		return
@@ -2051,15 +2071,28 @@ func (handlers *SiteHandlers) resolveAuthorizedSite(context *gin.Context) (model
 		return model.Site{}, nil, false
 	}
 
-	var site model.Site
-	if err := handlers.database.First(&site, "id = ?", siteIdentifier).Error; err != nil {
+	site, err := lookupTrafficSite(handlers.database.WithContext(context.Request.Context()), siteIdentifier)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
 		return model.Site{}, nil, false
 	}
 
-	if !handlers.currentUserCanViewSite(context.Request.Context(), currentUser, site) {
-		context.JSON(http.StatusForbidden, gin.H{jsonKeyError: errorValueNotAuthorized})
+	if err != nil {
+		storageUnavailable(context, storageSiteLookup, err)
 		return model.Site{}, nil, false
+	}
+	observeStorage(context, storageSiteLookup, nil)
+	if !currentUser.canManageSite(site) {
+		allowed, err := siteMembership(context.Request.Context(), handlers.database, currentUser, site)
+		if err != nil {
+			storageUnavailable(context, storageMembership, err)
+			return model.Site{}, nil, false
+		}
+		if !allowed {
+			context.JSON(http.StatusForbidden, gin.H{jsonKeyError: errorValueNotAuthorized})
+			return model.Site{}, nil, false
+		}
+		observeStorage(context, storageMembership, nil)
 	}
 
 	return site, currentUser, true
@@ -2079,7 +2112,7 @@ func (handlers *SiteHandlers) resolveManagedSite(context *gin.Context) (model.Si
 	}
 
 	var site model.Site
-	if err := handlers.database.First(&site, "id = ?", siteIdentifier).Error; err != nil {
+	if err := handlers.database.First(&site, map[string]any{"id": siteIdentifier}).Error; err != nil {
 		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
 		return model.Site{}, nil, false
 	}
@@ -2142,10 +2175,10 @@ func (handlers *SiteHandlers) toSiteResponseWithCounts(site model.Site, counts s
 	}
 }
 
-func (handlers *SiteHandlers) siteAccessRolesForSites(ctx context.Context, currentUser *CurrentUser, sites []model.Site) map[string]string {
+func (handlers *SiteHandlers) siteAccessRolesForSites(ctx context.Context, currentUser *CurrentUser, sites []model.Site) (map[string]string, error) {
 	rolesBySiteID := make(map[string]string, len(sites))
 	if currentUser == nil || len(sites) == 0 {
-		return rolesBySiteID
+		return rolesBySiteID, nil
 	}
 	teamCandidateIDs := make([]string, 0, len(sites))
 	for _, site := range sites {
@@ -2156,138 +2189,64 @@ func (handlers *SiteHandlers) siteAccessRolesForSites(ctx context.Context, curre
 		teamCandidateIDs = append(teamCandidateIDs, site.ID)
 	}
 	if len(teamCandidateIDs) == 0 || handlers.database == nil {
-		return rolesBySiteID
+		return rolesBySiteID, nil
 	}
 	normalizedEmail := currentUser.normalizedEmail()
 	if normalizedEmail == "" {
-		return rolesBySiteID
+		return rolesBySiteID, nil
 	}
 	var memberships []model.SiteTeamMember
-	if err := handlers.database.WithContext(ctx).Select("site_id").Where("email = ? AND site_id IN ?", normalizedEmail, teamCandidateIDs).Find(&memberships).Error; err != nil {
-		if handlers.logger != nil {
-			handlers.logger.Debug("site_access_roles_failed", zap.Error(err))
-		}
-		return rolesBySiteID
+	if err := handlers.database.WithContext(ctx).Select("site_id").Where(map[string]any{"email": normalizedEmail, "site_id": teamCandidateIDs}).Find(&memberships).Error; err != nil {
+		return nil, err
 	}
 	for _, membership := range memberships {
 		rolesBySiteID[membership.SiteID] = siteAccessRoleTeamMember
 	}
-	return rolesBySiteID
+	return rolesBySiteID, nil
 }
 
 func (handlers *SiteHandlers) currentUserCanViewSite(ctx context.Context, currentUser *CurrentUser, site model.Site) bool {
 	return currentUserCanViewSite(ctx, handlers.database, currentUser, site)
 }
 
-func (handlers *SiteHandlers) listSiteSummaryCounts(ctx context.Context, sites []model.Site) map[string]siteSummaryCounts {
-	countsBySiteID := make(map[string]siteSummaryCounts, len(sites))
-	if len(sites) == 0 || handlers.database == nil {
-		return countsBySiteID
+func (handlers *SiteHandlers) listSiteSummaryCounts(ctx context.Context, sites []model.Site) (map[string]siteSummaryCounts, error) {
+	counts := make(map[string]siteSummaryCounts, len(sites))
+	if len(sites) == 0 {
+		return counts, nil
 	}
-
-	siteIDs := make([]string, 0, len(sites))
-	for _, site := range sites {
-		siteIDs = append(siteIDs, site.ID)
-		countsBySiteID[site.ID] = siteSummaryCounts{}
+	ids := make([]string, len(sites))
+	for i, site := range sites {
+		ids[i] = site.ID
 	}
-
-	handlers.applyFeedbackCounts(ctx, siteIDs, countsBySiteID)
-	handlers.applySubscriberCounts(ctx, siteIDs, countsBySiteID)
-	handlers.applyVisitCounts(ctx, siteIDs, countsBySiteID)
-	handlers.applyUniqueVisitorCounts(ctx, siteIDs, countsBySiteID)
-	return countsBySiteID
-}
-
-func (handlers *SiteHandlers) applyFeedbackCounts(ctx context.Context, siteIDs []string, countsBySiteID map[string]siteSummaryCounts) {
-	var rows []siteCountRow
-	err := handlers.database.WithContext(ctx).
-		Model(&model.Feedback{}).
-		Select("site_id, COUNT(*) as count").
-		Where("site_id IN ?", siteIDs).
-		Group("site_id").
-		Scan(&rows).Error
-	if err != nil {
-		handlers.logSiteSummaryCountFailure("site_feedback_counts_failed", err)
-		return
+	siteID := field.NewString("", "site_id")
+	visible := handlers.database.WithContext(ctx).Where(siteID.In(ids...))
+	visits := visible.Session(&gorm.Session{}).Model(&model.SiteVisit{}).Where(map[string]any{"is_bot": false})
+	visitor := field.NewString("", "visitor_id")
+	// Each aggregate runs once for the entire list. A missing row means zero only after every query succeeds.
+	queries := []struct {
+		query     *gorm.DB
+		aggregate clause.Expression
+		set       func(*siteSummaryCounts, int64)
+	}{
+		{visible.Session(&gorm.Session{}).Model(&model.Feedback{}), field.ALL.Count().As("count"), func(c *siteSummaryCounts, n int64) { c.feedbackCount = n }},
+		{visible.Session(&gorm.Session{}).Model(&model.Subscriber{}), field.ALL.Count().As("count"), func(c *siteSummaryCounts, n int64) { c.subscriberCount = n }},
+		{visits.Session(&gorm.Session{}), field.ALL.Count().As("count"), func(c *siteSummaryCounts, n int64) { c.visitCount = n }},
+		{visible.Session(&gorm.Session{}).Model(&model.SiteVisitCount{}), field.NewInt64("", "count").Sum().As("count"), func(c *siteSummaryCounts, n int64) { c.visitCount += n }},
+		{visits.Session(&gorm.Session{}).Where(visitor.Neq("")), visitor.Distinct().Count().As("count"), func(c *siteSummaryCounts, n int64) { c.uniqueVisitorCount = n }},
 	}
-	for _, row := range rows {
-		counts := countsBySiteID[row.SiteID]
-		counts.feedbackCount = row.Count
-		countsBySiteID[row.SiteID] = counts
+	for _, summary := range queries {
+		var rows []siteCountRow
+		columns := clause.CommaExpression{Exprs: []clause.Expression{siteID, summary.aggregate}}
+		if err := summary.query.Clauses(clause.Select{Expression: columns}).Group("site_id").Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			count := counts[row.SiteID]
+			summary.set(&count, row.Count)
+			counts[row.SiteID] = count
+		}
 	}
-}
-
-func (handlers *SiteHandlers) applySubscriberCounts(ctx context.Context, siteIDs []string, countsBySiteID map[string]siteSummaryCounts) {
-	var rows []siteCountRow
-	err := handlers.database.WithContext(ctx).
-		Model(&model.Subscriber{}).
-		Select("site_id, COUNT(*) as count").
-		Where("site_id IN ?", siteIDs).
-		Group("site_id").
-		Scan(&rows).Error
-	if err != nil {
-		handlers.logSiteSummaryCountFailure("site_subscriber_counts_failed", err)
-		return
-	}
-	for _, row := range rows {
-		counts := countsBySiteID[row.SiteID]
-		counts.subscriberCount = row.Count
-		countsBySiteID[row.SiteID] = counts
-	}
-}
-
-func (handlers *SiteHandlers) applyVisitCounts(ctx context.Context, siteIDs []string, countsBySiteID map[string]siteSummaryCounts) {
-	var rows []siteCountRow
-	err := handlers.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("site_id, COUNT(*) as count").
-		Where("site_id IN ? AND is_bot = ?", siteIDs, false).
-		Group("site_id").
-		Scan(&rows).Error
-	if err != nil {
-		handlers.logSiteSummaryCountFailure("site_visit_counts_failed", err)
-		return
-	}
-	for _, row := range rows {
-		counts := countsBySiteID[row.SiteID]
-		counts.visitCount = row.Count
-		countsBySiteID[row.SiteID] = counts
-	}
-
-	var aggregateRows []siteCountRow
-	if err := handlers.database.WithContext(ctx).Model(&model.SiteVisitCount{}).Select("site_id, SUM(count) as count").Where("site_id IN ?", siteIDs).Group("site_id").Scan(&aggregateRows).Error; err != nil {
-		handlers.logSiteSummaryCountFailure("site_daily_counts_failed", err)
-		return
-	}
-	for _, row := range aggregateRows {
-		counts := countsBySiteID[row.SiteID]
-		counts.visitCount += row.Count
-		countsBySiteID[row.SiteID] = counts
-	}
-}
-func (handlers *SiteHandlers) applyUniqueVisitorCounts(ctx context.Context, siteIDs []string, countsBySiteID map[string]siteSummaryCounts) {
-	var rows []siteCountRow
-	err := handlers.database.WithContext(ctx).
-		Model(&model.SiteVisit{}).
-		Select("site_id, COUNT(DISTINCT visitor_id) as count").
-		Where("site_id IN ? AND visitor_id <> '' AND is_bot = ?", siteIDs, false).
-		Group("site_id").
-		Scan(&rows).Error
-	if err != nil {
-		handlers.logSiteSummaryCountFailure("site_unique_visitor_counts_failed", err)
-		return
-	}
-	for _, row := range rows {
-		counts := countsBySiteID[row.SiteID]
-		counts.uniqueVisitorCount = row.Count
-		countsBySiteID[row.SiteID] = counts
-	}
-}
-
-func (handlers *SiteHandlers) logSiteSummaryCountFailure(message string, err error) {
-	if handlers.logger != nil {
-		handlers.logger.Debug(message, zap.Error(err))
-	}
+	return counts, nil
 }
 
 func normalizeAllowedOrigins(rawValue string) string {
@@ -2355,7 +2314,7 @@ func (handlers *SiteHandlers) userCanAccessSite(ctx context.Context, currentUser
 		return false
 	}
 	var site model.Site
-	if err := handlers.database.WithContext(ctx).Select("id", "owner_email", "creator_email").First(&site, "id = ?", siteID).Error; err != nil {
+	if err := handlers.database.WithContext(ctx).Select("id", "owner_email", "creator_email").First(&site, map[string]any{"id": siteID}).Error; err != nil {
 		return false
 	}
 	return handlers.currentUserCanViewSite(ctx, currentUser, site)
@@ -2385,7 +2344,7 @@ func (handlers *SiteHandlers) allowedOriginConflictExists(allowedOrigin string, 
 	query := handlers.database.Model(&model.Site{}).Select("id", "allowed_origin")
 	excludedIdentifier := strings.TrimSpace(excludeSiteID)
 	if excludedIdentifier != "" {
-		query = query.Where("id <> ?", excludedIdentifier)
+		query = query.Where(clause.Neq{Column: "id", Value: excludedIdentifier})
 	}
 	var existingSites []model.Site
 	if err := query.Find(&existingSites).Error; err != nil {

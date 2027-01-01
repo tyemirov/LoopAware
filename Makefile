@@ -283,6 +283,10 @@ TRAFFIC_IDENTITY_PACKAGES ?= ./internal/api ./internal/storage ./internal/server
 test-traffic-identity:
 	go run ./tools/testmonitor -- $(TRAFFIC_IDENTITY_PACKAGES) -run 'TestTrafficIdentity' -count=1
 
+.PHONY: test-traffic-recovery
+test-traffic-recovery:
+	go run ./tools/testmonitor -- ./internal/storage ./internal/api ./internal/notifications ./cmd/server -race -run '^Test(ServerRetainsOnlyCurrentAggregateCounts|Traffic|Visit|UniqueTraffic|SevenDayTraffic|CollectVisit|ListSites|StorageAlert|HealthReadiness|DatabaseSiteStatisticsProvider|Portfolio|MixedPortfolio|Aggregate|OpenDatabase|OpenSQLiteDatabase|AutoMigrate|BackfillSiteCreatorEmails|SubscriberUniqueEmailPerSiteAudience|SendEmail|Pinguin|SiteTeam|SiteFavicon)' -count=1
+
 .PHONY: test-portfolio-visible
 test-portfolio-visible:
 	go run ./tools/testmonitor -- ./internal/api -run 'TestPortfolioVisibleScope' -count=1

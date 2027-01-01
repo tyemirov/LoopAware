@@ -52,7 +52,7 @@ After correcting a failure, repeat the same lifecycle command. Gateway reconcile
 Set `FWD_EXECUTABLE` to select an explicit installed executable.
 Each Gateway call uses `CI=1` and closed standard input.
 The selected manifest disables the lifecycle CI stage.
-Run `make ci` separately for source validation.
+Use [focused checks](development.md#development-workflow) for source validation.
 Gateway owns lifecycle validation, artifact preparation, publication, deployment, and verification.
 Use Node.js 24.15.0 or later on the 24.x line for Gateway's bundled npm during preparation and publication.
 

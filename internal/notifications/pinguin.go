@@ -13,6 +13,7 @@ import (
 	pingwinclient "github.com/tyemirov/pingwin/pkg/client"
 	pinguinpb "github.com/tyemirov/pingwin/pkg/grpcapi"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/status"
 )
 
 // PinguinConfig captures connection settings for the Pinguin notification service.
@@ -216,7 +217,7 @@ func (notifier *PinguinNotifier) SendEmail(ctx context.Context, recipient string
 
 	response, sendErr := notifier.client.SendNotification(callCtx, request)
 	if sendErr != nil {
-		notifier.logger.Warn("pinguin_send_failed", zap.Error(sendErr))
+		notifier.logger.Warn("pinguin_send_failed", zap.String("grpc_code", status.Code(sendErr).String()))
 		return sendErr
 	}
 

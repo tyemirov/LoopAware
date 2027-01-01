@@ -21,6 +21,12 @@ make test
 The Go suite uses table-driven tests and fast in-memory SQLite fixtures.
 The integration suite exercises public APIs and browser behavior.
 
+Run `make test-traffic-recovery` for the race-enabled storage and traffic tests.
+They exercise two independent pools on one file, a failed commit followed by a new write,
+parallel HTTP requests, report totals, access failures and alerts with local recipients.
+Run `LOOPAWARE_TEST_SUITE=test:traffic-recovery make test-integration` for the selected dashboard cases.
+Run `LOOPAWARE_TEST_SUITE=test:traffic-api make test-integration` for site access and visit reports.
+
 `make test` runs the Go suite and the mobile unit suites. It needs no secrets, Docker, or live services.
 GitHub runs this target for each pull request and each push to `master` in the `Unit tests` workflow.
 

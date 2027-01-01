@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -390,6 +391,26 @@ func TestSendEmailReturnsErrorOnFailedStatus(testingT *testing.T) {
 
 	sendErr := notifier.SendEmail(context.Background(), testFeedbackOwnerEmail, testEmailSubject, testEmailMessage)
 	require.Error(testingT, sendErr)
+}
+
+func TestSendEmailLogsOnlyTransportStatusOnFailure(testingT *testing.T) {
+	service := &testNotificationService{responseError: status.Error(codes.Unavailable, testFeedbackOwnerEmail)}
+	listener := startNotificationServer(testingT, service)
+	logCore, logs := observer.New(zap.WarnLevel)
+	notifier, createErr := NewPinguinNotifier(zap.New(logCore), PinguinConfig{
+		Address: listener.Addr().String(),
+		APIKey:  testPinguinAPIKey,
+	})
+	require.NoError(testingT, createErr)
+	testingT.Cleanup(func() {
+		require.NoError(testingT, notifier.Close())
+	})
+
+	sendErr := notifier.SendEmail(testingT.Context(), testFeedbackOwnerEmail, testEmailSubject, testEmailMessage)
+	require.Equal(testingT, codes.Unavailable, status.Code(sendErr))
+	require.Equal(testingT, 1, logs.Len())
+	require.Equal(testingT, "pinguin_send_failed", logs.All()[0].Message)
+	require.Equal(testingT, map[string]any{"grpc_code": codes.Unavailable.String()}, logs.All()[0].ContextMap())
 }
 
 func TestPinguinNotifierCloseHandlesNil(testingT *testing.T) {

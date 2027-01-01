@@ -32,13 +32,6 @@ func (ranking TrafficSort) count(views, unique int64) int64 {
 	return views
 }
 
-func (ranking TrafficSort) orderClause(key string) string {
-	if ranking == TrafficSortUniqueVisitors {
-		return "unique_visitor_count desc, " + key + " asc"
-	}
-	return "visit_count desc, " + key + " asc"
-}
-
 type bucketVisitorCounts map[string]map[string]struct{}
 
 func (counts bucketVisitorCounts) add(bucket, visitorID string) {

@@ -134,6 +134,15 @@ unspecified, and multicast client addresses after trusted forwarding resolution.
 the IPv4 policy. The isolated integration configuration sets this value to false to collect intentional local test traffic.
 Aggregate daily counts retain their accepted-request semantics.
 
+### SQLite storage
+
+GORM uses the modernc SQLite driver. Keep the existing database file and its journal mode.
+Each API process uses one pooled connection. Requests wait for that connection and honor cancellation.
+The driver controls transactions and releases the connection after a failed commit.
+The API requires `_time_format=sqlite` and `_timezone=UTC` to preserve the date boundaries of traffic reports.
+It supplies these options when absent, rejects conflicting timestamp settings and keeps other connection options.
+Use the YAML `admins` list for [storage alerts](health.md#storage-alerts).
+
 ### 2. Placeholder inputs
 
 The local Compose env files provide shell values for placeholders used by `configs/config.loopaware.yml`. The YAML file remains the only runtime config source.

@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gen/field"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 
 	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
@@ -55,41 +57,55 @@ func (h *visitCountHandler) collect(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{jsonKeyError: errorValueInvalidJSON})
 		return
 	}
-	var site model.Site
+	siteID := strings.TrimSpace(context.Param("id"))
+	if siteID == "" {
+		context.JSON(http.StatusBadRequest, gin.H{jsonKeyError: errorValueMissingSite})
+		return
+	}
 	database := h.database.Session(&gorm.Session{Logger: logger.Discard}).WithContext(context.Request.Context())
-	if err := database.First(&site, "id = ?", context.Param("id")).Error; err != nil {
-		status := http.StatusInternalServerError
-		code := errorValueQueryFailed
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			status, code = http.StatusNotFound, errorValueUnknownSite
+	origin := strings.TrimSpace(context.GetHeader("Origin"))
+	operation := storageSiteLookup
+	// The site profile and origin must authorize the same transaction that updates the counter.
+	err := database.Transaction(func(tx *gorm.DB) error {
+		site, err := lookupTrafficSite(tx, siteID)
+		if err != nil {
+			return err
 		}
-		context.JSON(status, gin.H{jsonKeyError: code})
-		return
+		if site.TrafficProfile != model.TrafficProfileAggregate {
+			return errCountProfile
+		}
+		if !isOriginAllowed(mergedAllowedOrigins(site.AllowedOrigin, site.TrafficAllowedOrigins), origin, "", "") {
+			return errCountOrigin
+		}
+		operation = storageCountSave
+		count := model.SiteVisitCount{SiteID: site.ID, Date: h.now().UTC().Format(visitTrendDateFormat), Count: 1}
+		return tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "site_id"}, {Name: "date"}},
+			DoUpdates: clause.Assignments(map[string]any{"count": field.NewInt64("", "count").Add(1)}),
+		}).Create(&count).Error
+	})
+	if operation == storageCountSave {
+		observeStorage(context, storageSiteLookup, nil)
 	}
-	if site.TrafficProfile != model.TrafficProfileAggregate {
+	switch {
+	case err == nil:
+		observeStorage(context, storageCountSave, nil)
+		context.Status(http.StatusNoContent)
+	case operation == storageSiteLookup && errors.Is(err, gorm.ErrRecordNotFound):
+		context.JSON(http.StatusNotFound, gin.H{jsonKeyError: errorValueUnknownSite})
+	case errors.Is(err, errCountProfile):
 		context.JSON(http.StatusConflict, gin.H{jsonKeyError: errorValueTrafficProfileConflict})
-		return
-	}
-	allowedOrigins := mergedAllowedOrigins(site.AllowedOrigin, site.TrafficAllowedOrigins)
-	if !isOriginAllowed(allowedOrigins, strings.TrimSpace(context.GetHeader("Origin")), "", "") {
+	case errors.Is(err, errCountOrigin):
 		context.JSON(http.StatusForbidden, gin.H{jsonKeyError: "origin_forbidden"})
-		return
+	default:
+		storageUnavailable(context, operation, err)
 	}
-	// The conditional insert also enforces the current profile if it changes after lookup.
-	result := database.Exec(`INSERT INTO site_visit_counts (site_id, date, count)
-		SELECT id, ?, 1 FROM sites WHERE id = ? AND traffic_profile = ?
-		ON CONFLICT(site_id, date) DO UPDATE SET count = count + 1`,
-		h.now().UTC().Format(visitTrendDateFormat), site.ID, model.TrafficProfileAggregate)
-	if result.Error != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueSaveFailed})
-		return
-	}
-	if result.RowsAffected != 1 {
-		context.JSON(http.StatusConflict, gin.H{jsonKeyError: errorValueTrafficProfileConflict})
-		return
-	}
-	context.Status(http.StatusNoContent)
 }
+
+var (
+	errCountProfile = errors.New("site does not accept aggregate counts")
+	errCountOrigin  = errors.New("origin cannot submit aggregate counts")
+)
 
 // VisitCountHandler supplies the aggregate collector for the public API.
 func (h *PublicHandlers) VisitCountHandler() gin.HandlerFunc {

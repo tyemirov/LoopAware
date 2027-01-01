@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
 )
@@ -32,21 +33,22 @@ func (response siteResponse) MarshalJSON() ([]byte, error) {
 }
 
 func aggregateVisitRows(database *gorm.DB, siteID string, start time.Time) ([]model.SiteVisitCount, error) {
-	query := database.Where("site_id = ?", siteID)
+	query := database.Where(map[string]any{"site_id": siteID})
 	if !start.IsZero() {
-		query = query.Where("date >= ?", start.UTC().Format(visitTrendDateFormat))
+		query = query.Where(clause.Gte{Column: "date", Value: start.UTC().Format(visitTrendDateFormat)})
 	}
 	rows := make([]model.SiteVisitCount, 0)
-	err := query.Order("date ASC").Find(&rows).Error
+	err := query.Order(clause.OrderByColumn{Column: clause.Column{Name: "date"}}).Find(&rows).Error
 	return rows, err
 }
 
 func (handlers *SiteHandlers) aggregateStats(context *gin.Context, site model.Site, interval trafficInterval) {
 	rows, err := aggregateVisitRows(handlers.database.WithContext(context.Request.Context()), site.ID, aggregateIntervalStart(interval))
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, err)
 		return
 	}
+	observeStorage(context, storageTrafficRead, nil)
 	var count int64
 	for _, row := range rows {
 		count += row.Count
@@ -75,9 +77,10 @@ func (handlers *SiteHandlers) aggregateTrend(context *gin.Context, site model.Si
 	}
 	rows, err := aggregateVisitRows(handlers.database.WithContext(context.Request.Context()), site.ID, start)
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, err)
 		return
 	}
+	observeStorage(context, storageTrafficRead, nil)
 	points := make([]gin.H, 0, len(rows))
 	for _, row := range rows {
 		points = append(points, gin.H{"date": row.Date, "page_views": row.Count, "unique_visitors": nil})
@@ -93,9 +96,10 @@ func (handlers *SiteHandlers) aggregateExport(context *gin.Context, site model.S
 	}
 	rows, err := aggregateVisitRows(handlers.database.WithContext(context.Request.Context()), site.ID, aggregateIntervalStart(interval))
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{jsonKeyError: errorValueQueryFailed})
+		storageUnavailable(context, storageTrafficRead, err)
 		return
 	}
+	observeStorage(context, storageTrafficRead, nil)
 	context.Header("Content-Type", "text/csv; charset=utf-8")
 	context.Header("Content-Disposition", `attachment; filename="daily-counts.csv"`)
 	context.Header("Cache-Control", "no-store")
