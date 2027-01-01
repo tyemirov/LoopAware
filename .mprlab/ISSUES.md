@@ -4016,6 +4016,12 @@ Pull request delivery remains separate.
 
 ## Improvements
 
+- [-] [I089] (P1) Clean up the public pages before the LoopAware posts start.
+  Goal: A visitor from a post can read the public pages on a phone, and the traffic report counts visits to every public page.
+  Evidence: On January 1, 2027, the live `/` page scrolled sideways in a 500-pixel window, because one sentence in the setup steps used the unwrapped code style. The `/terms` text touched both edges. The terms named January 15, 2027, but the pricing page already offered the trial. The widget credit opened `https://mprlab.com`. The 33 pages under `/resources/` did not load the traffic pixel.
+  Requirements: Wrap the setup sentence on `/` and `/login`. Add a side margin to `/terms` and `/privacy`. Date the terms January 1, 2027, the day the trial went live. Link the widget credit to LoopAware with a campaign tag that does not identify the customer's site. Load the existing LoopAware pixel once on each public page.
+  Validation: The five new request tests in `seo-public-pages.spec.js` failed before the change, and all 22 request tests pass after it.
+  Remaining: Run the widget credit browser test in `widget-integration.spec.js`, and check `/`, `/login`, `/terms`, and `/privacy` at phone width after deployment.
 - [-] [I088] (P1) Make the public pages ready for agencies to try and buy LoopAware.
   Goal: A visitor from a LoopAware post can sign in from the landing hero, see prices that match the product, and try the hosted service on client work.
   Evidence: The `/` hero had no sign-in action (I080). `/pricing` sold subscriber export, widget styling, branding removal, and API access as paid features, but the application enforces no plans and the widget credit cannot be removed (P006). The terms required a commercial license from the first day of client use. Public pages claimed privacy-first analytics while detailed traffic stores IP addresses and a persistent visitor identifier without a deletion window.

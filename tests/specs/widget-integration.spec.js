@@ -210,8 +210,11 @@ test('widget branding link uses expected label and href', async ({ page }) => {
   await openWidgetPage(page, site.id);
   await page.locator('#mp-feedback-bubble').click();
   const brandingLink = page.locator('#mp-feedback-branding a');
-  await expect(brandingLink).toHaveText('Marco Polo Research Lab');
-  await expect(brandingLink).toHaveAttribute('href', 'https://mprlab.com');
+  await expect(brandingLink).toHaveText('LoopAware');
+  await expect(brandingLink).toHaveAttribute(
+    'href',
+    'https://loopaware.mprlab.com/?utm_source=widget&utm_medium=referral&utm_campaign=widget-credit'
+  );
 });
 
 test('widget uses light theme bubble color', async ({ page }) => {

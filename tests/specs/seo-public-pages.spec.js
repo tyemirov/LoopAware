@@ -297,6 +297,54 @@ test('website analytics guide states what each traffic mode stores', async ({ re
   expect(html).toContain('Daily counts store only the site, the UTC date, and the number of accepted requests, for up to 90 days.');
 });
 
+test('terms page takes effect on the day the commercial trial went live', async ({ request }) => {
+  const response = await request.get('/terms');
+  expect(response.status()).toBe(200);
+
+  const html = await response.text();
+  expect(html).toContain('<strong>Effective Date:</strong> January 1, 2027');
+});
+
+test('policy pages keep a side margin on narrow screens', async ({ request }) => {
+  for (const path of ['/terms', '/privacy']) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect(await response.text(), path).toContain('.privacy-container{max-width:800px;margin:40px auto;padding:0 1rem}');
+  }
+});
+
+test('landing pages reserve the unwrapped code style for snippets', async ({ request }) => {
+  for (const path of ['/', '/login']) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    const codeLines = [...html.matchAll(/<p class="[^"]*landing-code[^"]*">([^<]+)<\/p>/g)].map((match) => match[1]);
+    expect(codeLines, path).toHaveLength(4);
+    for (const codeLine of codeLines) {
+      expect(codeLine, path).toMatch(/^src=".+"$/);
+    }
+  }
+});
+
+test('public pages record visits with the LoopAware traffic pixel', async ({ request }) => {
+  const pixelScript = '<script defer src="https://loopaware.mprlab.com/pixel.js?site_id=c4fa39f7-4690-4bae-93d1-9401bdf98dbf"></script>';
+  const paths = ['/', '/login', '/pricing', '/privacy', '/terms', ...resourcePages.map((page) => page.path)];
+  for (const path of paths) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect((await response.text()).split(pixelScript), path).toHaveLength(2);
+  }
+});
+
+test('widget credit links to LoopAware with a campaign tag', async ({ request }) => {
+  const response = await request.get('/widget.js');
+  expect(response.status()).toBe(200);
+
+  const script = await response.text();
+  expect(script).toContain('"https://loopaware.mprlab.com/?utm_source=widget&utm_medium=referral&utm_campaign=widget-credit"');
+  expect(script).toContain('var widgetBrandingLinkText = "LoopAware";');
+});
+
 test('terms page publishes the unconditional 14-day refund policy', async ({ request }) => {
   const response = await request.get('/terms');
   expect(response.status()).toBe(200);
