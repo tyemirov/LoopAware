@@ -47,6 +47,8 @@ type Config struct {
 	PinguinOpTimeoutSec       int
 	SubscriptionNotifications bool
 	TrafficReportEmails       bool
+	// Billing is nil when this installation does not sell plans.
+	Billing *Billing
 }
 
 // Document is the strict YAML shape for the backend runtime config file.
@@ -58,6 +60,23 @@ type Document struct {
 	Pinguin       Pinguin       `yaml:"pinguin"`
 	Notifications Notifications `yaml:"notifications"`
 	Admins        []string      `yaml:"admins"`
+	Billing       *Billing      `yaml:"billing"`
+}
+
+// Billing holds the Paddle account and the prices of the hosted plans.
+type Billing struct {
+	Environment       string          `yaml:"environment"`
+	APIKey            string          `yaml:"api_key"`
+	ClientToken       string          `yaml:"client_token"`
+	CustomerPortalURL string          `yaml:"customer_portal_url"`
+	PriceIDs          BillingPriceIDs `yaml:"price_ids"`
+}
+
+// BillingPriceIDs holds one recurring Paddle price for each plan.
+type BillingPriceIDs struct {
+	Pro              string `yaml:"pro"`
+	Business         string `yaml:"business"`
+	BusinessFounding string `yaml:"business_founding"`
 }
 
 // Analytics declares traffic collection and aggregate data retention policy.
@@ -152,6 +171,7 @@ func NewConfig(configFilePath string, document Document) (Config, error) {
 		PinguinOpTimeoutSec:       document.Pinguin.OperationTimeoutSeconds,
 		SubscriptionNotifications: boolValue(document.Notifications.SubscriptionEnabled),
 		TrafficReportEmails:       boolValue(document.Notifications.TrafficReportEmailsEnabled),
+		Billing:                   document.Billing,
 	}
 	if config.AggregateRetentionDays < 1 || config.AggregateRetentionDays > 90 {
 		return Config{}, fmt.Errorf("analytics.aggregate_retention_days must be between 1 and 90")
@@ -266,6 +286,15 @@ func missingRequiredFields(config Config, document Document) []string {
 	}
 	if document.Notifications.TrafficReportEmailsEnabled == nil {
 		missingFields = append(missingFields, "notifications.traffic_report_emails_enabled")
+	}
+	if document.Billing != nil {
+		appendBlankField("billing.environment", document.Billing.Environment)
+		appendBlankField("billing.api_key", document.Billing.APIKey)
+		appendBlankField("billing.client_token", document.Billing.ClientToken)
+		appendBlankField("billing.customer_portal_url", document.Billing.CustomerPortalURL)
+		appendBlankField("billing.price_ids.pro", document.Billing.PriceIDs.Pro)
+		appendBlankField("billing.price_ids.business", document.Billing.PriceIDs.Business)
+		appendBlankField("billing.price_ids.business_founding", document.Billing.PriceIDs.BusinessFounding)
 	}
 	return missingFields
 }

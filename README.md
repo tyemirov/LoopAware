@@ -96,6 +96,7 @@ See [deployment](docs/deployment.md) for the Gateway lifecycle, native builds, a
 | [HTTP API](docs/api.md) | Routes, roles, collection limits, and metric definitions. |
 | [Development](docs/development.md) | Tests, browser checks, dependency audits, and local test isolation. |
 | [Deployment](docs/deployment.md) | Release, publication, activation, signing, and store preparation. |
+| [Billing](docs/billing.md) | Paddle setup, plan prices, and the limits of online payment. |
 | [React Native feedback client](clients/react-native/README.md) | Installation and application integration. |
 
 After you install the development prerequisites, use the repository Make targets:

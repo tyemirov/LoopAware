@@ -14,7 +14,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/tyemirov/pingwin v1.1.14
 	github.com/tyemirov/tauth v1.2.7
-	github.com/tyemirov/utils v0.17.1
+	github.com/tyemirov/utils v0.23.2
 	go.uber.org/zap v1.28.0
 	golang.org/x/net v0.64.0
 	golang.org/x/text v0.44.0

@@ -5551,6 +5551,12 @@ Pull request delivery remains separate.
 
 
 ## Features
+- [-] [F118] (P1) {I089} Take payment for the hosted plans online.
+  Goal: A signed-in customer can pay for Pro or Business, and see the plan, without an email exchange.
+  Evidence: On January 1, 2027, the pricing page offered $39 and $99 plans and a $49 founding price, and each one was sold by email.
+  Requirements: Use `PaddleSubscriptionClient` from `github.com/tyemirov/utils`, so Paddle owns the payment state and no webhook is needed. Record which account opened each checkout. Do not send the account email to Paddle. Limit the founding price to 10 accounts. Keep payment off until the runtime YAML contains a complete `billing` section.
+  Validation: See the tests in `internal/api/billing_test.go`, `internal/serverconfig/billing_test.go`, and `seo-public-pages.spec.js`.
+  Remaining: Create the Paddle prices, keys, and website approval that `docs/billing.md` lists. Then add the `billing` section and its private inputs to the production configuration, link `/pricing` and Account Settings to `/plan/`, and complete a sandbox purchase.
 
 - [x] [F036] (P1) Open a top page in the browser from the Traffic tab.
   Goal: Operators can visit a page listed under the most visited pages, on web and mobile.

@@ -29,6 +29,7 @@ const (
 
 	defaultTrafficReportSchedulerInterval = 15 * time.Minute
 	defaultTrafficReportSchedulerRetries  = 5
+	trafficReportSchedulerConcurrency     = 1
 	trafficReportTopPagesLimit            = 10
 	trafficReportStatusDispatchFailed     = "dispatch failed"
 )
@@ -744,6 +745,7 @@ func NewTrafficReportScheduler(database *gorm.DB, logger *zap.Logger, statsProvi
 		Logger:        slog.Default(),
 		Interval:      interval,
 		MaxRetries:    maxRetries,
+		Concurrency:   trafficReportSchedulerConcurrency,
 		SuccessStatus: model.TrafficReportStatusSent,
 		FailureStatus: model.TrafficReportStatusFailed,
 	})
