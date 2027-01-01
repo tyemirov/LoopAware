@@ -134,10 +134,10 @@ func AutoMigrate(database *gorm.DB) error {
 	if err := dropLegacySubscriberUniqueIndex(database); err != nil {
 		return err
 	}
-	if err := dropLegacyPortfolioTrafficScheduleUserEmailIndex(database); err != nil {
+	if err := database.AutoMigrate(&model.Site{}, &model.Feedback{}, &model.User{}, &model.Subscriber{}, &model.SiteVisit{}, &model.SiteVisitRollup{}, &model.SiteVisitCount{}, &model.TrafficReportSchedule{}, &model.PortfolioTrafficReportSchedule{}, &model.PortfolioTrafficReportDefinition{}, &model.PortfolioTrafficReportDefinitionSite{}, &model.SentryIssue{}, &model.SentryOccurrence{}, &model.SiteMobileApp{}, &model.SiteTeamMember{}, &model.SiteHealthMonitor{}, &model.SiteHealthEvent{}, &trafficAuditMigration{}); err != nil {
 		return err
 	}
-	if err := database.AutoMigrate(&model.Site{}, &model.Feedback{}, &model.User{}, &model.Subscriber{}, &model.SiteVisit{}, &model.SiteVisitRollup{}, &model.SiteVisitCount{}, &model.TrafficReportSchedule{}, &model.PortfolioTrafficReportSchedule{}, &model.PortfolioTrafficReportDefinition{}, &model.PortfolioTrafficReportDefinitionSite{}, &model.SentryIssue{}, &model.SentryOccurrence{}, &model.SiteMobileApp{}, &model.SiteTeamMember{}, &model.SiteHealthMonitor{}, &model.SiteHealthEvent{}, &trafficAuditMigration{}); err != nil {
+	if err := migratePortfolioIndexes(database); err != nil {
 		return err
 	}
 	if err := backfillPortfolioTrafficReportScheduleIDs(database); err != nil {
@@ -163,21 +163,6 @@ func dropLegacySubscriberUniqueIndex(database *gorm.DB) error {
 		return nil
 	}
 	return database.Migrator().DropIndex(&model.Subscriber{}, "idx_subscribers_site_email")
-}
-
-func dropLegacyPortfolioTrafficScheduleUserEmailIndex(database *gorm.DB) error {
-	indexNames := []string{
-		"idx_portfolio_traffic_report_schedules_user_email",
-		"idx_portfolio_traffic_report_schedule_user_email",
-	}
-	for _, indexName := range indexNames {
-		if database.Migrator().HasIndex(&model.PortfolioTrafficReportSchedule{}, indexName) {
-			if err := database.Migrator().DropIndex(&model.PortfolioTrafficReportSchedule{}, indexName); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func backfillPortfolioTrafficReportScheduleIDs(database *gorm.DB) error {
