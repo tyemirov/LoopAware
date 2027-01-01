@@ -219,9 +219,14 @@ func (application *ServerApplication) runCommand(command *cobra.Command, argumen
 		logger.Fatal(loggerContextOpenDatabase, zap.Error(databaseErr))
 	}
 
-	if migrateErr := storage.AutoMigrate(database); migrateErr != nil {
+	migrationStart := time.Now()
+	activity, migrateErr := storage.PrepareSchema(database)
+	if migrateErr != nil {
 		logger.Fatal(loggerContextAutoMigrate, zap.Error(migrateErr))
 	}
+	logger.Info("schema_prepared", zap.Int("statements", activity.Statements),
+		zap.Int("creates", activity.Creates), zap.Int("alters", activity.Alters),
+		zap.Int("drops", activity.Drops), zap.Int64("elapsed_ms", time.Since(migrationStart).Milliseconds()))
 	reclassifiedVisits, migrationErr := storage.MigrateBrowserAuditVisits(database)
 	if migrationErr != nil {
 		return migrationErr

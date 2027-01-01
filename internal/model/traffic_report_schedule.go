@@ -36,14 +36,14 @@ var ErrInvalidTrafficReportSchedule = errors.New("invalid_traffic_report_schedul
 
 // TrafficReportSchedule captures one site's recurring traffic report settings.
 type TrafficReportSchedule struct {
-	ID                string    `gorm:"primaryKey;size:36"`
-	SiteID            string    `gorm:"not null;size:36;uniqueIndex"`
+	ID                string    `gorm:"primaryKey"`
+	SiteID            string    `gorm:"not null;uniqueIndex"`
 	Enabled           bool      `gorm:"not null;default:false;index"`
-	Frequency         string    `gorm:"not null;size:16"`
-	RecipientEmail    string    `gorm:"not null;size:320"`
-	RecipientMode     string    `gorm:"not null;size:16;default:manager"`
+	Frequency         string    `gorm:"not null"`
+	RecipientEmail    string    `gorm:"not null"`
+	RecipientMode     string    `gorm:"not null;default:manager"`
 	RecipientEmails   string    `gorm:"type:text"`
-	Timezone          string    `gorm:"not null;size:100"`
+	Timezone          string    `gorm:"not null"`
 	SendHour          int       `gorm:"not null"`
 	SendMinute        int       `gorm:"not null"`
 	Weekday           int       `gorm:"not null"`
@@ -52,22 +52,22 @@ type TrafficReportSchedule struct {
 	LastSentAt        time.Time
 	LastAttemptedAt   time.Time `gorm:"index"`
 	RetryCount        int       `gorm:"not null;default:0;index"`
-	LastStatus        string    `gorm:"not null;size:32;default:pending"`
-	LastError         string    `gorm:"size:500"`
-	ProviderMessageID string    `gorm:"size:120"`
+	LastStatus        string    `gorm:"not null;default:pending"`
+	LastError         string
+	ProviderMessageID string
 	CreatedAt         time.Time `gorm:"autoCreateTime"`
 	UpdatedAt         time.Time `gorm:"autoUpdateTime"`
 }
 
 // PortfolioTrafficReportSchedule captures recurring cross-site reports for one user.
 type PortfolioTrafficReportSchedule struct {
-	ID                string    `gorm:"primaryKey;size:36"`
-	UserEmail         string    `gorm:"not null;size:320;index;uniqueIndex:idx_portfolio_report_schedule_user_report,priority:1"`
-	ReportID          string    `gorm:"not null;size:36;default:all-sites-traffic;uniqueIndex:idx_portfolio_report_schedule_user_report,priority:2"`
+	ID                string    `gorm:"primaryKey"`
+	UserEmail         string    `gorm:"not null;index;uniqueIndex:idx_portfolio_report_schedule_user_report,priority:1"`
+	ReportID          string    `gorm:"not null;default:all-sites-traffic;uniqueIndex:idx_portfolio_report_schedule_user_report,priority:2"`
 	Enabled           bool      `gorm:"not null;default:false;index"`
-	Frequency         string    `gorm:"not null;size:16"`
-	RecipientEmail    string    `gorm:"not null;size:320"`
-	Timezone          string    `gorm:"not null;size:100"`
+	Frequency         string    `gorm:"not null"`
+	RecipientEmail    string    `gorm:"not null"`
+	Timezone          string    `gorm:"not null"`
 	SendHour          int       `gorm:"not null"`
 	SendMinute        int       `gorm:"not null"`
 	Weekday           int       `gorm:"not null"`
@@ -76,9 +76,9 @@ type PortfolioTrafficReportSchedule struct {
 	LastSentAt        time.Time
 	LastAttemptedAt   time.Time `gorm:"index"`
 	RetryCount        int       `gorm:"not null;default:0;index"`
-	LastStatus        string    `gorm:"not null;size:32;default:pending"`
-	LastError         string    `gorm:"size:500"`
-	ProviderMessageID string    `gorm:"size:120"`
+	LastStatus        string    `gorm:"not null;default:pending"`
+	LastError         string
+	ProviderMessageID string
 	CreatedAt         time.Time `gorm:"autoCreateTime"`
 	UpdatedAt         time.Time `gorm:"autoUpdateTime"`
 }

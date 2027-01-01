@@ -15,8 +15,8 @@ var (
 
 // SiteVisitRollup captures aggregated visit metrics per day.
 type SiteVisitRollup struct {
-	ID             string    `gorm:"primaryKey;size:36"`
-	SiteID         string    `gorm:"not null;size:36;index"`
+	ID             string    `gorm:"primaryKey"`
+	SiteID         string    `gorm:"not null;index"`
 	Date           time.Time `gorm:"not null;index"` // UTC date truncated to midnight
 	PageViews      int64     `gorm:"not null"`
 	UniqueVisitors int64     `gorm:"not null"`

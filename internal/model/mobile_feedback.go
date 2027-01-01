@@ -46,12 +46,12 @@ var (
 
 // SiteMobileApp identifies one native mobile app allowed to submit feedback for a site.
 type SiteMobileApp struct {
-	ID            string `gorm:"primaryKey;size:36"`
-	SiteID        string `gorm:"not null;size:36;index;uniqueIndex:idx_site_mobile_apps_site_client,priority:1;index:idx_site_mobile_apps_site_enabled,priority:1"`
-	ClientID      string `gorm:"not null;size:80;uniqueIndex:idx_site_mobile_apps_site_client,priority:2"`
-	Platform      string `gorm:"not null;size:20"`
-	AppIdentifier string `gorm:"not null;size:200"`
-	DisplayName   string `gorm:"not null;size:200"`
+	ID            string `gorm:"primaryKey"`
+	SiteID        string `gorm:"not null;index;uniqueIndex:idx_site_mobile_apps_site_client,priority:1;index:idx_site_mobile_apps_site_enabled,priority:1"`
+	ClientID      string `gorm:"not null;uniqueIndex:idx_site_mobile_apps_site_client,priority:2"`
+	Platform      string `gorm:"not null"`
+	AppIdentifier string `gorm:"not null"`
+	DisplayName   string `gorm:"not null"`
 	Enabled       bool   `gorm:"not null;default:true;index:idx_site_mobile_apps_site_enabled,priority:2"`
 	CreatedAt     time.Time
 	UpdatedAt     time.Time

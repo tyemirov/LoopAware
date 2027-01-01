@@ -19,6 +19,8 @@ import (
 )
 
 const (
+	slowQueryThreshold = 200 * time.Millisecond
+
 	// DriverNameSQLite identifies the SQLite driver implementation.
 	DriverNameSQLite = "sqlite"
 
@@ -86,7 +88,7 @@ func openSQLiteDatabase(configuration Config) (*gorm.DB, error) {
 	database, openErr := gorm.Open(dialect, &gorm.Config{
 		Logger: logger.New(log.Default(), logger.Config{
 			LogLevel:             logger.Warn,
-			SlowThreshold:        200 * time.Millisecond,
+			SlowThreshold:        slowQueryThreshold,
 			ParameterizedQueries: true,
 		}),
 	})
