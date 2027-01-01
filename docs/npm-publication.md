@@ -44,4 +44,11 @@ Gateway retries `ETARGET` for this archive read. The initial version read and up
 
 Run `make deployment-npm-visibility-check` with `uv` and the `fwd` command that the environment supplies. [Mobile CI](../.mprlab/MOBILE-CI.md) describes the hosted installation.
 The suite runs the installed release plan on a synthetic checkout with a local Git origin. It verifies manifest admission and the selected environment file.
-The npm cases use the installed retry policy with simulated time and registry responses. They cover delayed reads, attempt limits, terminal errors, and operation-specific limits.
+The npm cases use the installed retry planner with simulated time and registry responses.
+The fixture represents delayed version and archive reads as pending observations for the
+Gateway polling action. It sends transport and authorization errors directly to the action.
+The checks verify the package, registry, observation times, terminal errors and attempt limits.
+
+The FWD Go publisher classifies the registry responses. When qualifying that behavior,
+run the matching FWD release's `TestPublicationNPM` cases for delayed reads, denied access,
+conflicting results and recovery. The LoopAware policy checks use synthetic inputs throughout.

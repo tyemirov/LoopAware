@@ -3963,6 +3963,11 @@ Pull request delivery remains separate.
 
   Resolution: Refreshed both dependency sets and retained Expo 57. The compatibility check uses the glob 15 stream interface and verifies the active Expo CLI caller. All three installations reported zero findings. Mobile checks, native staging and both production bundle tests passed.
   Changed files: mobile/package.json, mobile/package-lock.json, mobile/scripts/validate-mobile-config.mjs and their mobile/prepared copies, mobile/scripts/glob-compatibility.test.mjs and mobile/prepared/native-preparation.json.
+- [x] [B343] {B342,B147} Check npm visibility through the current Gateway retry planner.
+  The hosted Mobile checks and the local delayed version test stopped at the first E404. The installed FWD runtime moved npm publication to its Go executor and removed the npm-specific retries from the Ansible network action. Validate the captured LoopAware policies through the installed retry planner, retain all version and archive scenarios, and verify response handling in the matching native executor.
+
+  Resolution: The installed Gateway compiles the captured policy and polls simulated observations. Checks retain raw transport and authorization failures, verify the exact recovery times and require exhaustion at 1,443 attempts. All 26 policy tests passed. The matching FWD Go publication tests verified the native response handling.
+  Changed files: tests/deployment/test_npm_visibility.py and docs/npm-publication.md.
 
 
 ## Improvements
