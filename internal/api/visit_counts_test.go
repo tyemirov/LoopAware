@@ -112,7 +112,7 @@ func TestVisitCountsContract(testingT *testing.T) {
 	require.Zero(testingT, rawCount)
 
 	// A database error must be visible as failure without logging request data.
-	require.NoError(testingT, harness.database.Callback().Raw().Before("gorm:raw").Register("fail_count", func(database *gorm.DB) { database.AddError(io.ErrClosedPipe) }))
+	require.NoError(testingT, harness.database.Callback().Create().Before("gorm:create").Register("fail_count", func(database *gorm.DB) { database.AddError(io.ErrClosedPipe) }))
 	request, err := http.NewRequest(http.MethodPost, server.URL+path, strings.NewReader("{}"))
 	require.NoError(testingT, err)
 	request.Header.Set("Content-Type", "application/json")
@@ -120,7 +120,9 @@ func TestVisitCountsContract(testingT *testing.T) {
 	response, err := server.Client().Do(request)
 	require.NoError(testingT, err)
 	response.Body.Close()
-	require.Equal(testingT, http.StatusInternalServerError, response.StatusCode)
+	require.Equal(testingT, http.StatusServiceUnavailable, response.StatusCode)
+	require.NoError(testingT, harness.database.Find(&counts).Error)
+	require.Equal(testingT, []model.SiteVisitCount{{SiteID: site.ID, Date: "2026-09-08", Count: int64(requestCount)}}, counts)
 	for _, entry := range logs.All() {
 		fields := entry.ContextMap()
 		require.NotContains(testingT, fields, "ip")

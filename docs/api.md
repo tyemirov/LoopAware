@@ -64,6 +64,14 @@ For aggregate sites, it reports all retained accepted-request counts.
 | `POST`  | `/sentry/errors`                         | ingest token | Submit developer error events with `Authorization: Bearer <token>` or `X-LoopAware-Sentry-Token`       |
 | `POST`  | `/sentry/browser-errors`                 | site origin | Submit browser JavaScript error events from configured site origins                                     |
 
+## Traffic availability
+
+A storage failure during a site lookup, site summary, traffic query or visit save returns
+`503` with `Cache-Control: no-store` and `{"error":"storage_unavailable"}`.
+Treat the affected result as unavailable. A successful report can contain zero visits.
+A confirmed missing site returns `404`. A confirmed access denial returns `403`.
+If a CSV response has already started, a failed read interrupts the download. Discard the partial file.
+
 ## Portfolio reports
 
 | Method | Path | Access | Description |

@@ -3,77 +3,115 @@ package api
 import (
 	"context"
 	"sort"
+	"strings"
 	"time"
 
-	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
 )
 
-func hasAggregateSite(sites []model.Site) bool {
-	for _, site := range sites {
-		if site.TrafficProfile == model.TrafficProfileAggregate {
-			return true
-		}
-	}
-	return false
+type portfolioSiteCounts struct {
+	start        time.Time
+	hasAggregate bool
+	detailedIDs  []string
+	dailyCounts  []model.SiteVisitCount
+	sites        []PortfolioTrafficSiteRecord
 }
 
-func buildAggregatePortfolio(ctx context.Context, database *gorm.DB, sites []model.Site, days int) (portfolioTrafficReportData, error) {
-	start := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, -(days - 1))
-	detailedSites := make([]model.Site, 0, len(sites))
-	aggregateIDs := make([]string, 0, len(sites))
+// Load each profile from its own model, using the same start for totals and trends.
+func loadPortfolioSiteCounts(ctx context.Context, database *gorm.DB, sites []model.Site, days int) (portfolioSiteCounts, error) {
+	var counts portfolioSiteCounts
+	var aggregateIDs []string
 	for _, site := range sites {
 		if site.TrafficProfile == model.TrafficProfileAggregate {
 			aggregateIDs = append(aggregateIDs, site.ID)
 		} else {
-			detailedSites = append(detailedSites, site)
+			counts.detailedIDs = append(counts.detailedIDs, site.ID)
 		}
 	}
-	detailedRows, err := detailedPortfolioSiteRows(ctx, database, detailedSites, start)
+
+	counts.hasAggregate = len(aggregateIDs) > 0
+	if counts.hasAggregate {
+		counts.start = aggregateCalendarStart(days)
+		if err := database.WithContext(ctx).
+			Where(map[string]any{"site_id": aggregateIDs}).
+			Where(clause.Gte{Column: "date", Value: counts.start.Format(visitTrendDateFormat)}).
+			Find(&counts.dailyCounts).Error; err != nil {
+			return portfolioSiteCounts{}, err
+		}
+	} else {
+		counts.start = visitWindowStartTime(days)
+	}
+	groups, err := groupedVisitCounts(ctx, database, counts.detailedIDs, counts.start, false)
 	if err != nil {
-		return portfolioTrafficReportData{}, err
+		return portfolioSiteCounts{}, err
 	}
-	var rows []struct {
-		SiteID, Day    string
-		Count          int64
-		UniqueVisitors int64
+	bySite := make(map[string]visitGroup, len(sites))
+	for _, group := range groups {
+		bySite[group.SiteID] = group
 	}
-	err = database.WithContext(ctx).Raw(`SELECT site_id, DATE(occurred_at) AS day, COUNT(*) AS count,
-		COUNT(DISTINCT CASE WHEN visitor_id <> '' THEN visitor_id END) AS unique_visitors
-		FROM site_visits WHERE site_id IN ? AND occurred_at >= ? AND is_bot = false GROUP BY site_id, DATE(occurred_at)
-		UNION ALL SELECT site_id, date AS day, count, 0 AS unique_visitors FROM site_visit_counts WHERE site_id IN ? AND date >= ?`,
-		portfolioSiteIDs(detailedSites), start, aggregateIDs, start.Format(visitTrendDateFormat)).Scan(&rows).Error
-	if err != nil {
-		return portfolioTrafficReportData{}, err
+	for _, daily := range counts.dailyCounts {
+		total := bySite[daily.SiteID]
+		total.PageViews += daily.Count
+		bySite[daily.SiteID] = total
 	}
-	report := portfolioTrafficReportData{CountsOnly: true, TimeResolution: portfolioTrafficTimeResolutionUTCDay, WindowDays: days, SiteCount: len(sites)}
-	for _, row := range detailedRows {
-		report.UniqueVisitors += row.UniqueVisitorCount
-	}
-	bySite := make(map[string]int64)
-	byDate := make(map[string]int64)
-	uniqueVisitorsByDate := make(map[string]int64)
-	for _, row := range rows {
-		bySite[row.SiteID] += row.Count
-		byDate[row.Day] += row.Count
-		uniqueVisitorsByDate[row.Day] += row.UniqueVisitors
-		report.PageViews += row.Count
-	}
-	for index := 0; index < days; index++ {
-		date := start.AddDate(0, 0, index).Format(visitTrendDateFormat)
-		report.Trend = append(report.Trend, VisitTrendPoint{Date: date, PageViews: byDate[date], UniqueVisitors: uniqueVisitorsByDate[date]})
-	}
-	report.Sites = append(report.Sites, detailedRows...)
 	for _, site := range sites {
-		if site.TrafficProfile == model.TrafficProfileAggregate {
-			report.Sites = append(report.Sites, PortfolioTrafficSiteRecord{SiteID: site.ID, SiteName: site.Name, VisitCount: bySite[site.ID], CountsOnly: true})
+		total := bySite[site.ID]
+		counts.sites = append(counts.sites, PortfolioTrafficSiteRecord{
+			SiteID:             site.ID,
+			SiteName:           strings.TrimSpace(site.Name),
+			VisitCount:         total.PageViews,
+			UniqueVisitorCount: total.UniqueVisitors,
+			CountsOnly:         site.TrafficProfile == model.TrafficProfileAggregate,
+		})
+	}
+	sort.Slice(counts.sites, func(leftIndex, rightIndex int) bool {
+		left, right := counts.sites[leftIndex], counts.sites[rightIndex]
+		if left.VisitCount != right.VisitCount {
+			return left.VisitCount > right.VisitCount
+		}
+		if counts.hasAggregate {
+			return left.SiteName < right.SiteName
+		}
+		return strings.ToLower(left.SiteName) < strings.ToLower(right.SiteName)
+	})
+	return counts, nil
+}
+
+func (counts portfolioSiteCounts) trend(groups []visitGroup, days int) []VisitTrendPoint {
+	byDay := make(map[string]VisitTrendPoint, days)
+	for _, group := range groups {
+		point := byDay[group.Day]
+		point.PageViews += group.PageViews
+		point.UniqueVisitors += group.UniqueVisitors
+		byDay[group.Day] = point
+	}
+	for _, daily := range counts.dailyCounts {
+		point := byDay[daily.Date]
+		point.PageViews += daily.Count
+		byDay[daily.Date] = point
+	}
+
+	// A detailed-only one-day window can span two UTC dates. Each other
+	// window contains a fixed number of calendar days, including empty days.
+	dates := make([]string, 0, days)
+	if days == 1 && !counts.hasAggregate {
+		for day := range byDay {
+			dates = append(dates, day)
+		}
+		sort.Strings(dates)
+	} else {
+		for index := range days {
+			dates = append(dates, counts.start.AddDate(0, 0, index).Format(visitTrendDateFormat))
 		}
 	}
-	sort.Slice(report.Sites, func(left, right int) bool {
-		if report.Sites[left].VisitCount == report.Sites[right].VisitCount {
-			return report.Sites[left].SiteName < report.Sites[right].SiteName
-		}
-		return report.Sites[left].VisitCount > report.Sites[right].VisitCount
-	})
-	return report, nil
+	trend := make([]VisitTrendPoint, 0, len(dates))
+	for _, date := range dates {
+		point := byDay[date]
+		point.Date = date
+		trend = append(trend, point)
+	}
+	return trend
 }

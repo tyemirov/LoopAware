@@ -43,7 +43,6 @@ Pull request delivery remains separate.
   The Go version is now 1.27.5 in `go.mod`, the production build image, the container base audit, and the first-failure checks. `golang.org/x/net` is v0.64.0, which also updates `golang.org/x/crypto` and `golang.org/x/text`. The affected lockfiles resolve `semver` 6.3.2 and 7.8.6 within the existing ranges.
   `make security-audit` failed before the change and passed after it. The Go unit and race tests, lint, module consistency, first-failure, mobile release, and deployment policy checks also passed. The integration suite did not run.
   Changed files include `go.mod`, `go.sum`, `Dockerfile`, `scripts/audit-container-bases.sh`, `tests/first-failure/frameworks.mjs`, `tests/package-lock.json`, `mobile/package-lock.json`, `mobile/prepared/package-lock.json`, `docs/setup.md`, and this tracker.
-
 - [x] [B194] (P1) {B193} Update the mobile signing fixture to the current FWD manifest structure.
   `tests/mobile/fixtures/signing-context-resources.json` declared the obsolete `publications` catalog, and `tests/mobile/android-signing-context.mjs` set `selected.publications`. FWD v9.3.52 rejected both with `manifest structure contract: /mprlab_resources/publications: unknown field`. The hosted mobile job uses this fixture to install FWD, so it could not install a release that accepts the application manifest.
   The fixture now declares its store deliveries under `targets`. The FWD v9.3.52 offline converter reported equivalence for all 183 field comparisons and produced the same targets.
@@ -51,7 +50,6 @@ Pull request delivery remains separate.
   The signing context test failed at manifest admission before the change. The Android signing, iOS adapter, hosted FWD setup, and hosted bundletool setup checks passed after it with FWD v9.3.52. The hosted mobile job did not run.
   The repository Actions variable `FWD_VERSION` was set to v9.3.52 on December 23, 2026. `.mprlab/MOBILE-CI.md` specifies the minimum release.
   Changed files include `tests/mobile/fixtures/signing-context-resources.json`, `tests/mobile/android-signing-context.mjs`, `.mprlab/MOBILE-CI.md`, and this tracker.
-
 - [x] [B193] (P1) Make the deployment manifest valid for the current FWD structure.
   FWD v9.3.52 rejected `.mprlab/deploy/resources.yml` because it used the `publications` catalog, `publication` references, and a Pages site without a `snapshot`. `make deploy` stopped at manifest admission.
   The manifest now uses the `resources`, `artifacts`, and `targets` catalogs. The FWD v9.3.52 offline converter produced it and reported equivalence for every compared field. Delivery bindings, provider destinations, state keys, and execution policy are unchanged. This change does not modify the service environment.
@@ -59,7 +57,6 @@ Pull request delivery remains separate.
   The manifest contract test now covers the three catalogs, the image and Pages bindings, and the store and npm targets.
   Before the change, the deployment policy suite failed at manifest admission. After it, all 32 cases, the `cmd/configaudit` Go tests, and `make config-audit` passed with FWD v9.3.52. No release, publication, or deployment ran.
   Changed files include `.mprlab/deploy/resources.yml`, `cmd/configaudit/main_test.go`, `tests/deployment/test_npm_visibility.py`, `docs/deployment.md`, `.mprlab/POLICY.REPOSITORY.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, and this tracker.
-
 - [x] [B192] (P1) Remove the TAuth service dependency from LoopAware startup.
   LoopAware verifies TAuth session cookies locally, but three declarations made its startup depend on the TAuth service.
   The selected manifest bound `TAUTH_BASE_URL` to the `tauth.http` capability, so an unhealthy TAuth service could block a LoopAware deployment. The server required `auth.tauth.base_url`, but no code used it. The Compose files started TAuth before LoopAware, Pingwin, and the proxy, and the integration stack waited for the TAuth health check.
@@ -68,47 +65,39 @@ Pull request delivery remains separate.
   All 507 browser and API scenarios passed on the stack without TAuth. The affected Go tests, Go static checks, config audit, browser security audit, and integration runner checks passed.
   FWD v9.3.41 accepted the manifest structure, and 29 of 32 deployment policy cases passed. The other three cases fail the same way on the previous commit. FWD v9.3.52 rejects the existing `publications` catalog, which this change does not modify.
   Changed files include `.mprlab/deploy/resources.yml`, `internal/serverconfig/config.go`, `docker-compose.yml`, `docker-compose.computercat.yml`, `tests/docker-compose.yml`, `configs/config.loopaware.yml`, the LoopAware environment examples and test fixtures, `tests/configs/ghttp.env`, both `tauth_independence_test.go` files, `docs/setup.md`, `docs/development.md`, `ARCHITECTURE.md`, and this tracker. The three TAuth integration service fixtures are removed.
-
 - [x] [B191] (P2) Remove manual refresh and save controls from dashboard surfaces.
   The Feedback tab no longer has a Refresh feedback control. New feedback arrives through the feedback event stream. Feedback created while the stream was disconnected used to require that control, so the dashboard now reloads the selected site's feedback when the stream reconnects. The widget test page no longer has a Save widget settings control or a redirect to the dashboard. It saves bubble side, bottom offset, and accent color automatically after each change and shows Saving…, Saved., or Save failed. Its controls stay disabled until the current site settings load, so an early change cannot overwrite them with default values.
   New browser regressions cover live feedback without a refresh control, feedback created during a stream outage, automatic widget test saves, and the pending and failed save states. The live-persistence suite passed. The outage regression failed when the reconnection reload was removed.
   Changed files include `web/app/index.html`, `web/app/widget-test/index.html`, `tests/specs/dashboard-feedback.spec.js`, `tests/specs/widget-test-page.spec.js`, `tests/package.json`, `docs/dashboard.md`, and this tracker.
-
 - [x] [B190] (P1) Create a new site only through an explicit Create site action.
   Autosave sent the create request as soon as the new-site form became valid, which also fixed the default traffic profile. Autosave now skips the new-site draft and persists only edits to existing sites. A Create site button appears only in new-site mode, validates the draft with the dashboard messages, and confirms the creation. The traffic profile stays editable until creation. A Create site request made during another save runs when that save finishes.
   The browser regression failed before the change because the dashboard had no Create site action. It now confirms that no site exists two seconds after valid input and that one site exists after Create site. The site action, aggregate profile, layout, report trend, traffic, and shared UI browser suites passed.
   Changed files include `web/app/index.html`, `tests/specs/dashboard-site-actions.spec.js`, `tests/specs/dashboard-aggregate.spec.js`, `tests/specs/dashboard-elements.spec.js`, `tests/specs/shared-ui-migration.spec.js`, `docs/dashboard.md`, and this tracker.
-
 - [x] [B189] (P1) {F028,B170} Restore the web Locations map for IP-estimated visits.
   The web dashboard rendered only a list when the Locations response contained IP estimates without coordinates. The existing Natural Earth map now shades countries by IP-estimated page views from the displayed rows and keeps the region counts beneath the map. Eligible coordinate signals retain their bubbles. The linked DB-IP credit uses a 10-pixel font at the default browser text size.
   The browser regression reproduced the missing map. All ten surface-parity cases passed in Chromium, including IP-only and mixed responses, country totals, and the attribution size. Generated map checks and browser test type checks passed.
   Changed files include `web/app/index.html`, `tests/scripts/generate-location-world-map.mjs`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
-
 - [x] [B188] (P2) {B187} Align LoopAware deployment guidance and checks with Gateway v9.3.27.
   The runbooks still allowed caller overrides for manifest inputs and instructed operators to inspect retained pipeline state. The deployment test also failed on the installed release because it overrode Gateway's Ansible runner.
   The current guidance uses the selected environment file, Gateway's retry and cleanup, and separate phase deadlines. Android signing diagnostics identify the manifest environment file. Mobile CI uses the published v9.3.27 package.
   The installed planner accepted the CalVer manifest on clean `master` with zero changes. All 32 deployment policy cases passed with the installed runner, including conflicting caller values, independent phase budgets, and npm visibility. The mobile adapter, prepared input, and workflow checks passed.
   Changed files include `docs/deployment.md`, `docs/development.md`, `docs/npm-publication.md`, `docs/setup.md`, `.mprlab/AGENTS.APPLE.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, `.mprlab/MOBILE-CI.md`, `.mprlab/POLICY.REPOSITORY.md`, both copies of `android-signing.mjs` and `signing-inputs.mjs`, `scripts/setup-mobile-ci-gateway.mjs`, `tests/deployment/test_npm_visibility.py`, `tests/mobile/android-signing.mjs`, `tests/mobile/gateway-runtime-setup.mjs`, and this tracker.
-
 - [x] [B187] (P1) {B143} Keep the mobile build workspace inside the captured artifact.
   Gateway v9.3.27 rejected mobile preparation because the adapter created its workspace outside the captured source.
   The adapter now creates an owned child directory under the captured `mobile/prepared` source. Gateway captures that source outside Git metadata, so Metro can index the stage.
   The bundle and dependency compatibility checks supply isolated prepared inputs and keep temporary source out of the tracked tree.
   The adapter regression reproduced the mismatch. All 14 staging cases, both production JavaScript bundles, the dependency compatibility check, prepared input verification, and Gateway v9.3.27's source-selection test passed.
   Changed files include both copies of `record-store-preparation.mjs`, `tests/mobile/store-source.mjs`, `tests/mobile/store-bundles.mjs`, `mobile/scripts/glob-compatibility.test.mjs`, and this tracker.
-
 - [x] [B186] (P2) Select CalVer for the LoopAware application release.
   The selected manifest requested SemVer even though the application release policy requires CalVer.
   The manifest now selects CalVer. The configuration audit and all 30 pinned Gateway manifest and npm policy cases passed.
   An isolated Gateway v9.3.27 inspection allocated CalVer with the previous SemVer tag present. The deployment guide records the rollout dependency for retained SemVer receipts.
   Changed files include `.mprlab/deploy/resources.yml`, `docs/deployment.md`, and this tracker.
-
 - [x] [B185] (P2) Keep malformed locale hints from interrupting traffic reports.
   A stored locale consisting of separators caused the visits statistics endpoint to return HTTP 500.
   The collector normalizes valid locale hints, retains explicitly supplied locale regions, and leaves malformed hints empty. Statistics, locations, and CSV reports handle malformed stored values.
   Focused traffic tests reproduced the failure and passed with the race detector. They also cover malformed query and header values, script and numeric region tags, and long valid locale hints.
   Changed files include `go.mod`, `internal/model/visit.go`, `internal/api/visit_collector.go`, `internal/api/site_stats.go`, their tests, and this tracker.
-
 - [x] [B184] {I069} Name the mobile Statistics sort actions for screen readers.
   With VoiceOver hints disabled, the summary cards announce their metrics and totals without identifying the sort action.
   Include the sort action in each card's accessible name and keep the totals and active direction available to screen readers.
@@ -116,14 +105,12 @@ Pull request delivery remains separate.
   The accessible-name assertion reproduced the defect. All 120 mobile app-flow checks and the mobile TypeScript check passed after the fix.
   Final `make ci` passed with all 501 browser and API integration cases.
   Changed files include `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, and this tracker.
-
 - [x] [B183] (P2) Keep the web traffic report preview in sync with saved sites.
   The preview could stay blank after a queued rename or show the previous site selection after a save failed.
   The latest successful save refreshes the preview for the selected date range. A failed save keeps the draft site selection and its error visible across date changes and dashboard navigation.
   Chromium reproduced both failures before the fix. The report trend and report-save suites passed all 14 cases, including recovery from a rejected save and consecutive site updates.
   Final `make ci` passed with all 501 browser and API integration cases.
   Changed files include `web/app/index.html`, `tests/specs/dashboard-report-trend.spec.js`, and this tracker.
-
 - [x] [B182] (P1) Restore mobile dependency CI with patched ws, minimatch, and terser.
   The F027 `make ci` run failed at `make mobile-glob-compatibility-check` because the mobile audit reported advisories for installed versions in both lockfiles.
   The findings are GHSA-37g9-w4hg-h9qr for ws, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, and GHSA-hqmv-qgp3-jx75 for minimatch, and GHSA-6jpm-p5cq-9q44 for terser.
@@ -133,7 +120,6 @@ Pull request delivery remains separate.
   `mobile/package-lock.json` SHA-256 changed from `bceb444ae62372e51e6e71c0c3d186d1093bdaacef916d6fccd4304fbb9b2d70` to `149efb64df7c2a415188cb9b40d5a6aa3f5d82bb1787790db7bfbc223e07aacf`.
   `mobile/prepared/package-lock.json` SHA-256 changed from `00d0d4486d9669470899c9d0967d412fa736bc7682d2485f9ed0b89bfe5113f7` to `e59bd731c6a0aac0dfdea6419d01fe5e4dcd1695d2bd68349c299a095d410ef6`.
   Changed files include both mobile package manifests and locks, both mobile config validators, `mobile/scripts/glob-compatibility.test.mjs`, `mobile/prepared/native-preparation.json`, and this tracker.
-
 - [x] [B181] (P1) Restore mobile dependency CI with patched glob and cross-spawn.
   The F026 `make ci` run at `5cfe7a56ca1c` reached `make mobile-glob-compatibility-check` and the package audit failed.
   Both tracked lockfiles resolve glob 14.0.2 (GHSA-qxr8-q827-836c) and cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m).
@@ -143,25 +129,21 @@ Pull request delivery remains separate.
   `mobile/package-lock.json` SHA-256 changed from `d87c2c6aa4991cb59d75177d8254fe8cd9cb9f49cd424a2df0a221f9d05ec2cc` to `bceb444ae62372e51e6e71c0c3d186d1093bdaacef916d6fccd4304fbb9b2d70`.
   `mobile/prepared/package-lock.json` SHA-256 changed from `29958d08c017a63f4455b279dd05755d23c8ddebaf9d4cc0dcd16eded8a959d5` to `00d0d4486d9669470899c9d0967d412fa736bc7682d2485f9ed0b89bfe5113f7`.
   Changed files include both mobile package manifests and locks, both mobile config validators, `mobile/scripts/glob-compatibility.test.mjs`, `mobile/prepared/native-preparation.json`, and this tracker.
-
 - [ ] [B180] Keep mobile app header controls clear at the largest text size.
   On the 375-point iPhone SE simulator running iOS 27.0, select the largest accessibility text size and open the dashboard or Statistics.
   The LoopAware wordmark overlaps the Statistics or Dashboard icon, and the account avatar initial clips inside its button.
   Keep the wordmark and both header controls legible at the largest text size.
-
 - [x] [B179] (P1) Make dashboard label tests independent of shard order.
   Evidence: PR #442 run `44814058618`, Integration 2/3 job `136557693785`, times out waiting for a selected site in its first label test. The failing spec created no site and depended on data from earlier specs in the unsharded suite. Matrix fail-fast cancels the other jobs, then the aggregate test gate fails.
   Requirements: Create the label spec's required site through the public API and verify it against a fresh integration database.
   Resolution: The label spec creates one site with a unique origin through the real API in `beforeAll`. Added a focused label-only integration command.
   Validation: The label-only run against a fresh database reproduced the same 90-second selected-site timeout before the fix. `LOOPAWARE_TEST_SUITE=test:dashboard-labels make test-integration` now passes all 73 cases, including new-site mode and the selected-site Admin controls. Focused diff review and `git diff --check` pass. Final `make ci` passed with all 491 browser and API integration scenarios.
   Files: `tests/specs/dashboard-labels.spec.js`, `tests/package.json`.
-
 - [x] [B178] (P1) Trust the actual owned proxy network for detailed visitor addresses.
   Evidence: Caddy is 192.168.96.5 on mprlab-runtime 192.168.96.0/20, while the live LoopAware service receives TRUSTED_PROXY_CIDR=172.19.0.0/16. Forwarding headers are stripped and all 192 inspected rows store private proxy addresses.
   Resolution: The application manifest now trusts 192.168.96.0/20. Existing untrusted forwarding and edge geo rejection remains enforced. The separate ingress rate-limit exemption list is unchanged.
   Validation: The manifest regression reproduced the mismatch. HTTP regressions cover public IPv4/IPv6 through the private proxy, chained forwarding, untrusted spoofing, missing/malformed headers, and IPv4-mapped addresses. The isolated Docker proxy security suite passes all seven cases. Independent architect review approved the trust boundary. Final `make ci` passed, including all 484 browser and API integration scenarios.
   Files: `.mprlab/deploy/resources.yml`, `cmd/configaudit/traffic_identity_test.go`, `internal/api/traffic_identity_transport_test.go`, `Makefile`, and `docs/deployment.md`.
-
 - [x] [B177] (P1) Exclude identifiable browser audit tools from visitor metrics.
   Expected behavior excludes recognized automated traffic from the human traffic report.
   The tyemirov.net thirty-day export inspected on November 19 contains seven Los Angeles bucket page views from five distinct identifiers whose user agents identify HeadlessChrome, Google-InspectionTool, or Chrome-Lighthouse.
@@ -169,44 +151,36 @@ Pull request delivery remains separate.
   Resolution: A shared classifier marks the three audit signatures. A transactional startup migration updates only their historical bot flags in 500-row keyset batches, writes a one-time completion marker, and logs the committed affected-row count. Human rows, private proxy rows, and all other fields are preserved.
   Validation: The first final CI run exposed the human browser fixture using HeadlessChrome; both pixel requests returned 200 and were correctly marked automated. The fixture now selects Playwright Desktop Chrome, with all eight browser pixel/reload cases passing. Production filtering is unchanged. Collection and historical stats/location HTTP regressions pass. Storage fixtures prove 1,103 corrected rows, rerun zero, shared human/tool identifiers, preserved evidence, update rollback, and completion-marker rollback. Independent architect review approved the change. Final `make ci` passed, including all 484 browser and API integration scenarios.
   Files: `internal/model/traffic_user_agent.go`, `internal/storage/traffic_audit_migration.go`, `internal/storage/traffic_audit_migration_test.go`, `internal/storage/database.go`, `internal/api/visit_collector.go`, `internal/api/traffic_identity_transport_test.go`, `cmd/server/main.go`, `cmd/server/traffic_identity_test.go`, `Makefile`, `tests/package.json`, `tests/specs/traffic-integration.spec.js`, and `docs/integrations.md` / `docs/deployment.md` / `docs/development.md`.
-
-
-- [x] [B176] (P1) Restore anonymous pulls of the Pingwin integration image
+- [x] [B176] (P1) Restore anonymous pulls of the Pingwin integration image.
   Evidence: PR #440 run `44591868868`, Integration 1/3 job `135799709915`, failed before tests when GHCR rejected the private Pingwin image pull as unauthorized. Matrix fail-fast cancelled the other jobs; the aggregate test gate then failed.
   Resolution: Changed Pingwin package visibility to public with the user's explicit approval. Documented public integration-image visibility as the anonymous-pull prerequisite. The CI workflow retains anonymous pulls.
   Validation: `make github-workflow-check` passed all 20 cases. GitHub's package API confirms public visibility. `docker --config <empty-config> manifest inspect ghcr.io/tyemirov/pingwin:latest` returned the image index anonymously, advertising amd64 and arm64 images. Independent architect review approved the correction. The PR workflow supplies the final delivery gate.
   Files: `docs/development.md`.
-
-- [x] [B174] (P1) Use a standard home icon for mobile dashboard navigation
+- [x] [B174] (P1) Use a standard home icon for mobile dashboard navigation.
   Resolution: Replaced the font-dependent glyph with the official MIT-licensed Bootstrap Icons v1.13.1 house SVG, bundled locally with themed tint and the existing accessible Dashboard button.
   Validation: Regression failed before the fix; iOS and Android app-flow checks and Chromium light/dark SVG rendering passed. Final `make ci` passed, including all 484 browser/API integration scenarios.
   Files: `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `mobile/assets/bootstrap-house.svg`, `mobile/assets/bootstrap-icons-LICENSE.txt`.
-
-- [x] [B175] (P1) Preserve detailed visitor counts in mixed traffic reports
+- [x] [B175] (P1) Preserve detailed visitor counts in mixed traffic reports.
   Resolution: Mixed reports preserve detailed per-site unique counts, use one UTC window, and query each traffic profile from its own storage. Combined totals and daily-count visitor metrics remain null. Mobile Statistics explains the limitation and labels daily-count rows as requests.
   Validation: Public HTTP regression reproduced the null detailed count. Tests cover repeated visitors across days, empty identifiers, bots, empty sites, and one-day boundary consistency. Independent architect review approved the change; `make test-unit`, `make mobile-check`, and final `make ci` passed, including all 484 browser/API integration scenarios.
   Files: `internal/api/aggregate_portfolio.go`, `internal/api/portfolio_traffic_report.go`, `internal/api/aggregate_reports_test.go`, `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `docs/api.md`, `docs/dashboard.md`.
-
-- [x] [B173] (P1) Select the installed Gateway runtime in deployment policy tests
+- [x] [B173] (P1) Select the installed Gateway runtime in deployment policy tests.
   Evidence: The fixture treated a command name as a local path and derived runtime assets from launcher ancestry. The installed launcher selects a sealed runtime with a separate executable and assets.
   Change: Resolve the configured command through PATH. Capture structured arguments and the selected Ansible config and physical executable at the real controller child boundary. Keep that runtime identity throughout the policy fixtures without contacting providers.
   Validation: All publication-window, authentication, retry, manifest, and environment-isolation assertions pass. Both the default command and an explicit installed executable pass, including a fixture path with spaces. Final local CI passed at `4ae7e0f`; source delivery is PR #439.
   Focused result: `make deployment-npm-visibility-check` passed all 30 cases with the default command and again with the explicit installed launcher.
-
-- [x] [B172] (P1) Restore the current mobile dependency audit
+- [x] [B172] (P1) Restore the current mobile dependency audit.
   Evidence: The deepmerge advisory was withdrawn on November 16, 2026. Its obsolete review deadline stopped the controlled audit. Current npm audit separately reports GHSA-474x-hrwr-fgx4 in fast-xml-parser 5.11.1.
   Change: Resolve patched fast-xml-parser 5.12.1 through the existing dependency ranges. Retire the withdrawn advisory exception and its expiration contract. Preserve the local deepmerge patch, provenance, exact installations, and runtime behavior checks. Reject every registry vulnerability and invalid report.
   Validation: Controlled audit cases cover zero findings, reported findings, malformed counts, registry failures, incorrect provenance, unexpected installations, and altered local code. Canonical preparation and the synchronized audit inputs pass. Final local CI passed at `4ae7e0f`; source delivery is PR #439.
   Focused result: Canonical preparation, source and prepared audits and behavior checks, audit controls, preparation checks, native configuration checks, and mobile type and app-flow checks passed. The prepared product snapshots retain their prior content; audit and dependency inputs are synchronized.
   `GOTOOLCHAIN=go1.27.4 make security-audit` passed, including the zero-vulnerability dependency gate.
-
-- [x] [B171] (P1) Restore delivery through the current managed Pingwin client
+- [x] [B171] (P1) Restore delivery through the current managed Pingwin client.
   Evidence: The deployed traffic-report test failed. The source notifier called the removed `pinguin.NotificationService`; the current service returned `Unimplemented`.
   Change: Use official client v1.1.12, managed tenant API key authorization, current private-LAN capability, and strict current config. Remove copied protocol bindings and caller-selected tenants. Client construction is lazy; operation deadlines bound sends.
   Local Compose uses the current Pingwin image and mounted config. Focused validation also proves a blocking RPC returns `DeadlineExceeded` within the configured operation budget.
   Validation: Current-wire adapter tests and configuration checks cover bearer authorization, payloads, failure statuses, and unavailable delivery. The actual application notifier sent `notif-1795039975621360578` to the owner's Gmail; SPF, DKIM, and DMARC passed. Final local CI passed at `4ae7e0f` with Go 1.27.4 and Android Studio JDK 21, including all 484 browser scenarios. Source delivery is PR #439; production activation is separate. Hosted CI remains blocked by private registry access.
-
-- [x] [B170] (P1) Remove country-only points from the location map
+- [x] [B170] (P1) Remove country-only points from the location map.
   Goal:
   Show map points only when the signal has more detail than a country or browser language.
 
@@ -246,8 +220,7 @@ Pull request delivery remains separate.
   Changed files:
   `web/app/index.html`, `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`,
   `tests/specs/dashboard-surface-parity.spec.js`, `tests/specs/dashboard-traffic.spec.js`, `README.md`, and this tracker.
-
-- [x] [B169] (P1) Correct the Statistics header layout
+- [x] [B169] (P1) Correct the Statistics header layout.
   Goal:
   Put Statistics to the left of the account avatar on web and mobile.
 
@@ -289,8 +262,7 @@ Pull request delivery remains separate.
   `web/app/index.html`, `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`,
   `tests/specs/dashboard-surface-parity.spec.js`, `tests/specs/dashboard-traffic.spec.js`,
   `tests/specs/dashboard-elements.spec.js`, `tests/specs/dashboard-labels.spec.js`, `README.md`, and this tracker.
-
-- [x] [B168] (P1) Match the shared Caddy operation policy
+- [x] [B168] (P1) Match the shared Caddy operation policy.
   Goal:
   Use the declared operation policy of the deployed Caddy service for the LoopAware API route.
 
@@ -315,9 +287,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `.mprlab/deploy/resources.yml` and this tracker.
-
-
-- [x] [B167] (P1) Give the API route an application identity
+- [x] [B167] (P1) Give the API route an application identity.
   Goal:
   Use a LoopAware route ID that differs from other application route IDs.
 
@@ -339,9 +309,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `.mprlab/deploy/resources.yml` and this tracker.
-
-
-- [x] [B166] (P1) Use the current Android private-input request contract
+- [x] [B166] (P1) Use the current Android private-input request contract.
   Goal:
   Read captured Android signing inputs through the installed Gateway provider scope.
 
@@ -372,8 +340,7 @@ Pull request delivery remains separate.
   Changed files:
   `mobile/scripts/android-signing.mjs`, `mobile/prepared/scripts/android-signing.mjs`,
   `tests/mobile/android-signing-source.mjs`, `tests/mobile/android-signing-context.mjs`, and this tracker.
-
-- [x] [B165] (P1) Use current Gateway lifecycle commands
+- [x] [B165] (P1) Use current Gateway lifecycle commands.
   Goal:
   Run the installed Gateway v9 lifecycle through the public Make targets.
 
@@ -406,8 +373,7 @@ Pull request delivery remains separate.
   `tests/deployment/test_npm_visibility.py`, `README.md`, and this tracker.
   Also changed: `tests/mobile/android-signing-context.mjs`, `mobile/scripts/validate-mobile-config.mjs`, and `mobile/prepared/scripts/validate-mobile-config.mjs`.
   Runbook: `docs/npm-publication.md`.
-
-- [x] [B164] (P1) Validate mobile map detail metadata
+- [x] [B164] (P1) Validate mobile map detail metadata.
   Goal:
   Reject invalid location metadata at the API boundary before the mobile map renders.
 
@@ -430,8 +396,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `mobile/src/api.ts`, `mobile/scripts/test-api-boundaries.mjs`, `mobile/scripts/test-app-flow.mjs`, and this tracker.
-
-- [x] [B163] (P1) Remove the mobile compiler dependency from browser map tests
+- [x] [B163] (P1) Remove the mobile compiler dependency from browser map tests.
   Goal:
   Run the map-image browser test in an independent integration shard.
 
@@ -466,10 +431,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `tests/specs/dashboard-surface-parity.spec.js` and `.mprlab/ISSUES.md`.
-
-
-- [x] [B162] (P2) Keep report schedule edits during header navigation
-
+- [x] [B162] (P2) Keep report schedule edits during header navigation.
   Goal:
   Keep schedule edits when the operator opens the dashboard from Reports through the header.
 
@@ -502,9 +464,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, `README.md`, and `.mprlab/ISSUES.md`.
-
-- [ ] [B161] (P1) Resolve the installed Gateway command in deployment tests
-
+- [ ] [B161] (P1) Resolve the installed Gateway command in deployment tests.
   Goal:
   Use the documented Gateway executable selection in the publication policy tests.
 
@@ -525,9 +485,7 @@ Pull request delivery remains separate.
   Scope:
   P004 selects the installed `v7.0.9` runtime explicitly for code validation.
   This test-system correction is separate from the mobile interface changes.
-
-- [ ] [B160] (P2) Keep the site-header role visible with large text
-
+- [ ] [B160] (P2) Keep the site-header role visible with large text.
   Goal:
   Keep the selected site's role within the mobile viewport at large text sizes.
 
@@ -546,9 +504,7 @@ Pull request delivery remains separate.
 
   Scope:
   This issue is separate from the avatar, site filter, and overview card changes in P004.
-
-- [x] [B159] (P1) {B158} Use authenticated photo delivery on Android
-
+- [x] [B159] (P1) {B158} Use authenticated photo delivery on Android.
   Goal:
   Load the mobile account photo through the active session on both platforms.
 
@@ -585,9 +541,7 @@ Pull request delivery remains separate.
   `mobile/src/api.ts`, `mobile/src/avatar.ts`, `mobile/App.tsx`, both mobile test scripts, `README.md`, and this tracker.
 
   Resolution: Authenticated photos and automatic foreground recovery passed code and native validation.
-
-- [x] [B158] (P1) Restore the mobile account photo
-
+- [x] [B158] (P1) Restore the mobile account photo.
   Goal:
   Show the signed-in account photo in the mobile header.
 
@@ -620,8 +574,7 @@ Pull request delivery remains separate.
   `mobile/src/api.ts`, `mobile/App.tsx`, both mobile test scripts, `README.md`, and this tracker.
 
   Resolution: The mobile header shows the account photo or email initial.
-
-- [x] [B157] (P1) Declare exempt iOS encryption for TestFlight builds
+- [x] [B157] (P1) Declare exempt iOS encryption for TestFlight builds.
   Goal:
   Prevent the current system-only encryption use from blocking internal TestFlight builds.
 
@@ -660,8 +613,7 @@ Pull request delivery remains separate.
   `mobile/app.config.js`, `mobile/scripts/record-store-preparation.mjs`, and `mobile/scripts/release-metadata.test.mjs`.
   Also changed: `tests/mobile/ios-scene-generation.mjs`, `tests/mobile/store-source.mjs`, and generated files under `mobile/prepared/`.
   Documentation: `README.md`, `.mprlab/TERMINOLOGY.md`, and this tracker.
-
-- [x] [B156] (P0) Wait for the integration cleanup guardian before setup
+- [x] [B156] (P0) Wait for the integration cleanup guardian before setup.
   Goal:
   Start the integration topology only after its cleanup guardian can receive cleanup signals.
 
@@ -695,8 +647,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `tests/scripts/run-integration.sh`, `tests/scripts/test-integration-runner.sh`, and this tracker.
-
-- [x] [B155] (P0) Preserve manifest environment ownership in lifecycle wrappers
+- [x] [B155] (P0) Preserve manifest environment ownership in lifecycle wrappers.
   Goal:
   Let the installed Gateway resolve configuration once from caller values and the selected manifest input.
 
@@ -734,9 +685,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `Makefile`, `tests/lifecycle-entrypoint.test.mjs`, `tests/deployment/test_npm_visibility.py`, `README.md`, `docs/npm-publication.md`, and this tracker.
-
-
-- [x] [B154] (P1) {B147} Preserve Go monitor receipt channels in hosted qualification
+- [x] [B154] (P1) {B147} Preserve Go monitor receipt channels in hosted qualification.
   Goal:
   Read Go monitor control receipts independently from concurrent user output.
 
@@ -777,8 +726,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [x] [B153] (P1) Correct Go test monitor diagnostic capitalization
+- [x] [B153] (P1) Correct Go test monitor diagnostic capitalization.
   Goal:
   Pass the required static analysis for the shared Go test monitor.
 
@@ -799,8 +747,7 @@ Pull request delivery remains separate.
   `make first-failure-go-check` passed. Final CI also passed `make lint` and both Go test stages.
   The later B147 publication test failure is separate from this diagnostic correction.
   Changed files: `tools/testmonitor/main.go` and this tracker.
-
-- [x] [B152] (P0) Correct deepmerge prototype poisoning in mobile dependencies
+- [x] [B152] (P0) Correct deepmerge prototype poisoning in mobile dependencies.
   Goal:
   Pass the mobile security audit with the reviewed local deepmerge correction.
 
@@ -840,8 +787,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [x] [B151] (P1) {B147} Correct shared Node runner errors in mobile type checks
+- [x] [B151] (P1) {B147} Correct shared Node runner errors in mobile type checks.
   Goal:
   Restore the required mobile TypeScript check with the shared test runner.
 
@@ -888,8 +834,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [x] [B150] (P0) {B147} Correct the Go dependency vulnerability that blocks CI
+- [x] [B150] (P0) {B147} Correct the Go dependency vulnerability that blocks CI.
   Goal:
   Pass the required Go security audit with the corrected HTML parser dependency.
 
@@ -925,8 +870,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [x] [B149] (P1) {B150,B151} Sort mobile Trend rows by unique visit count
+- [x] [B149] (P1) {B150,B151} Sort mobile Trend rows by unique visit count.
   Goal:
   Show the days with the most unique visits first in the mobile `Trend` section.
 
@@ -983,8 +927,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [ ] [B148] (P0) Stop publication CI at the first test failure
+- [ ] [B148] (P0) Stop publication CI at the first test failure.
   Goal:
   Stop later test work after the first actual failure while preserving diagnostics and owned cleanup.
 
@@ -1007,8 +950,7 @@ Pull request delivery remains separate.
   Canonical CI now retains these focused checks in groups with their declared tools.
   Cumulative local and automatic CI passed with Gateway v7.0.9.
   Final focused validation and Compose cleanup evidence remain pending.
-
-- [x] [B147] (P0) Preserve npm archive visibility observation after publication
+- [x] [B147] (P0) Preserve npm archive visibility observation after publication.
   Goal:
   Check the exact npm archive within the existing publication time limit after the version becomes visible.
 
@@ -1046,8 +988,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [x] [B146] (P1) {B145} Preserve report navigation during the settings opening transition
+- [x] [B146] (P1) {B145} Preserve report navigation during the settings opening transition.
   Goal:
   Close Account Settings when the operator selects all-sites reports during its opening transition.
 
@@ -1070,8 +1011,7 @@ Pull request delivery remains separate.
   The corrected focused suite passed both report cases with the opening transition under control.
   The modal closes after its public opening event.
   Final canonical CI passed in 705.042 seconds. All 475 browser cases passed.
-
-- [x] [B145] (P1) Declare the hosted signing regression prerequisites
+- [x] [B145] (P1) Declare the hosted signing regression prerequisites.
   Goal:
   Run the real SDK signing regression from a clean hosted Mobile job.
 
@@ -1099,8 +1039,7 @@ Pull request delivery remains separate.
   Automatic hosted run `40573676180` passed all six matrix jobs and the required aggregate job.
   Its Mobile job verified the actual Linux Gateway, Java, bundletool, and generated Gradle boundary.
   New source pushes trigger hosted verification automatically. Failed jobs are not manually rerun.
-
-- [x] [B144] (P1) Resolve the captured Android signing file from its original root
+- [x] [B144] (P1) Resolve the captured Android signing file from its original root.
   Goal:
   Use the qualified upload key after the native SDK restores captured signing inputs.
 
@@ -1120,8 +1059,7 @@ Pull request delivery remains separate.
   The semantic preparation verifier passed after canonical generation.
   Final CI passed all 475 browser cases, backend and race tests, and native checks.
   Native store builds and publication remain separate operations.
-
-- [x] [B143] (P1) Keep native build source outside VCS metadata
+- [x] [B143] (P1) Keep native build source outside VCS metadata.
   Goal:
   Let Metro discover the current public source during a selected native build.
 
@@ -1142,8 +1080,7 @@ Pull request delivery remains separate.
   Final CI passed all 475 integration cases, backend and race tests, native checks, and the staging regression.
   The owned source stage and bundle output directories were removed after validation.
   Native store builds and publication remain separate operations.
-
-- [x] [B142] (P1) Select the Android compiler policy
+- [x] [B142] (P1) Select the Android compiler policy.
   Goal:
   Use the selected Kotlin execution policy in each generated Android launcher.
 
@@ -1162,8 +1099,7 @@ Pull request delivery remains separate.
   The second preparation restored the metaspace limit and kept custom heap and worker values.
   Final CI passed with all 475 browser and API scenarios, backend tests, race checks, and native checks.
   Store artifacts and publication remain separate operations.
-
-- [x] [B141] (P0) Use the iOS scene lifecycle
+- [x] [B141] (P0) Use the iOS scene lifecycle.
   Goal:
   Start the current application on iOS 27 after a build with Xcode 27.
 
@@ -1181,8 +1117,7 @@ Pull request delivery remains separate.
   Canonical preparation and final scene CI passed.
   All 475 browser and API scenarios, backend tests, race checks, and native checks passed.
   Production delivery remains a separate operation.
-
-- [x] [B140] (P1) Disclose retained feedback network metadata
+- [x] [B140] (P1) Disclose retained feedback network metadata.
   Goal:
   Describe feedback IP and User-Agent data separately from transient count and font transport data.
 
@@ -1199,8 +1134,7 @@ Pull request delivery remains separate.
   Final `make ci` passed, including all 475 integration scenarios and the new public privacy test.
   Backend race, dependency, mobile, and native adapter checks passed.
   Production delivery remains a separate operation.
-
-- [x] [B139] (P0) Resolve captured Android signing inputs before certificate verification
+- [x] [B139] (P0) Resolve captured Android signing inputs before certificate verification.
   Goal:
   Use manifest-selected signing inputs when the process has no signing values.
 
@@ -1220,8 +1154,7 @@ Pull request delivery remains separate.
   The cases include conflicting process values, invalid paths, wrong certificates, and invalid provider responses.
   Final `make ci` passed on the frozen source, including all 474 browser integration scenarios.
   Go race, dependency audit, native bundle, and strict mobile type checks passed.
-
-- [x] [B138] (P1) Use the installed Gateway lifecycle command
+- [x] [B138] (P1) Use the installed Gateway lifecycle command.
   Goal: Run the lifecycle wrappers without a sibling Gateway checkout.
   Requirements: Preserve private input preparation. Pass the exact Git root and close standard input.
   Validation: The isolated public Make tests reproduced the missing sibling error before the correction.
@@ -1231,8 +1164,7 @@ Pull request delivery remains separate.
   Resolution: The wrappers select the installed Gateway and preserve application private input preparation.
   Changed files: `Makefile`, `tests/lifecycle-entrypoint.test.mjs`, `mobile/scripts/validate-mobile-config.mjs`, `README.md`, and this tracker.
   Generated files: The canonical mobile preparation records, prepared config validator, and Xcode project.
-
-- [x] [B137] (P1) Declare complete local configuration audit inputs
+- [x] [B137] (P1) Declare complete local configuration audit inputs.
   Goal: Run static checks without private runtime inputs.
   Requirements: Declare a separate local audit fixture with an explicit trusted proxy.
   Validation: The clean public Make command reproduced the hosted missing-proxy error before the correction.
@@ -1241,8 +1173,7 @@ Pull request delivery remains separate.
   Resolution: Root Compose declares `tests/configs/loopaware.local.env` with a documentation-only proxy address.
   The private runtime input and dynamic integration proxy trust remain separate.
   Changed files: `docker-compose.yml`, `tests/configs/loopaware.local.env`, `cmd/configaudit/clean_checkout_test.go`, `README.md`, and this issue tracker.
-
-- [x] [B136] (P1) Install test dependencies before the resource theme test
+- [x] [B136] (P1) Install test dependencies before the resource theme test.
   Goal: Run the resource theme test from a clean integration shard.
   Requirements: Install the locked test dependencies before browser installation and the Node test.
   Validation: The public Make target failed in a temporary directory without installed dependencies.
@@ -1253,14 +1184,12 @@ Pull request delivery remains separate.
   Canonical mobile preparation updated the Makefile receipt. The migration document identifies current assets and historical evidence.
   Changed files: `Makefile`, `tests/resource-theme-command.test.mjs`, `README.md`, `docs/mpr-ui-migration.md`, and this issue tracker.
   Generated files: `mobile/prepared/source-preparation.json`, `mobile/prepared/native-preparation.json`, and `mobile/prepared/ios/LoopAware.xcodeproj/project.pbxproj`.
-
-- [x] [B135] (P1) Keep the integration network separate from existing services
+- [x] [B135] (P1) Keep the integration network separate from existing services.
   Goal: Start the isolated integration stack without a subnet collision.
   Requirements: Use one validated private network prefix for the subnet, proxy address, and trusted proxy.
   Validation: Reproduced the conflict with an existing `172.30.0.0/16` Docker network. Public runner and compose checks passed.
   Resolution: One validated prefix drives the test subnet and proxy trust. The production audit uses a separate fixture.
   Final `CI=1 make ci` passed, including all 474 browser and API scenarios.
-
 - [x] [B134] (P1) {B133} Keep deployment tests outside the manifest directory.
   Goal: Satisfy the selected application manifest envelope.
   Requirements:
@@ -1281,7 +1210,6 @@ Pull request delivery remains separate.
   No release, publication, or deployment operation was run.
   Changed Files: `tests/deployment/Makefile`, `tests/deployment/test_npm_visibility.py`, `docs/npm-publication.md`, and `.mprlab/ISSUES.md`.
   The two test files moved from `.mprlab/deploy/tests`.
-
 - [x] [B133] (P1) {B132} Use a finite attempt limit for npm version verification.
   Goal: Accept the npm verification policy at the lifecycle manifest boundary.
   Requirements:
@@ -1307,7 +1235,6 @@ Pull request delivery remains separate.
   No release, publication, or deployment operation was run.
   Changed Files: `.mprlab/deploy/resources.yml`, `.mprlab/deploy/tests/Makefile`, and `.mprlab/deploy/tests/test_npm_visibility.py`.
   `docs/npm-publication.md` and `.mprlab/ISSUES.md` also changed.
-
 - [x] [B132] (P1) Wait for the accepted npm version until the publication time limit.
   Goal: Verify the npm version after the registry completes publication.
   Requirements:
@@ -1339,7 +1266,6 @@ Pull request delivery remains separate.
   No release, publication, or deployment operation was run for this correction.
   Changed Files: `.mprlab/deploy/resources.yml`, `.mprlab/deploy/tests/Makefile`, and `.mprlab/deploy/tests/test_npm_visibility.py`.
   `docs/npm-publication.md` and `.mprlab/ISSUES.md` also changed.
-
 - [x] [B131] (P2) Keep the sign-in button disabled until the new login completes.
   Goal: Keep the sign-in button disabled until the current Google login completes.
   Requirements:
@@ -1362,7 +1288,6 @@ Pull request delivery remains separate.
   Resolution: An old login cannot enable the sign-in button during a newer Google login.
   Changed Files: `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, and their prepared copies.
   The preparation records, generated Xcode project, and `.mprlab/ISSUES.md` also changed.
-
 - [x] [B129] (P1) {B130} Keep successful mobile login separate from dashboard errors.
   Goal: Show the authenticated dashboard after successful Google login, even when a data request fails.
   Requirements:
@@ -1399,7 +1324,6 @@ Pull request delivery remains separate.
 
   Changed Files: `Makefile`, `mobile/App.tsx`, `mobile/package.json`, `mobile/package-lock.json`, and `mobile/scripts/test-app-flow.mjs`.
   The corresponding prepared files, native preparation records, generated Xcode project, and `.mprlab/ISSUES.md` also changed.
-
 - [x] [B130] (P1) Update Go dependencies that block CI.
   Goal: Pass the repository security audit with corrected Go versions.
   Requirements:
@@ -1426,7 +1350,6 @@ Pull request delivery remains separate.
   Resolution: Corrected Go dependencies and the compatible analyzer remove the CI failures.
   Changed Files: `go.mod`, `go.sum`, `Dockerfile`, `scripts/audit-container-bases.sh`, `Makefile`, `README.md`, and `.mprlab/ISSUES.md`.
   `mobile/prepared/source-preparation.json`, `mobile/prepared/native-preparation.json`, and the generated Xcode project also changed.
-
 - [x] [B128] (P0) Exclude the deployment manifest from mobile preparation inputs.
   Goal: Accept the release copy when Gateway serializes the deployment manifest without changes to its values.
   Requirements:
@@ -1454,7 +1377,6 @@ Pull request delivery remains separate.
   Changed Files: `mobile/scripts/preparation-sources.mjs`, `mobile/prepared/scripts/preparation-sources.mjs`,
   `mobile/prepared/source-preparation.json`, `mobile/prepared/native-preparation.json`,
   `mobile/prepared/ios/LoopAware.xcodeproj/project.pbxproj`, `tests/mobile/preparation.mjs`, and `.mprlab/ISSUES.md`.
-
 - [x] [B127] (P0) Start the integration TAuth service with its current database contract.
   Goal: Complete integration startup with the published TAuth image.
   Requirements:
@@ -1477,7 +1399,6 @@ Pull request delivery remains separate.
   All 474 browser and API scenarios passed.
   Resolution: The integration stack uses the current TAuth bootstrap contract and its `/health` endpoint.
   Changed Files: `tests/docker-compose.yml`, `tests/configs/tauth-service.yml`, `tests/configs/tauth-service.env`, `tests/configs/tauth-console.yml`, and `.mprlab/ISSUES.md`.
-
 - [x] [B126] (P0) Correct the mobile dependencies that block release CI.
   Goal: Pass the mobile security audit with corrected dependency versions.
   Requirements:
@@ -1504,7 +1425,6 @@ Pull request delivery remains separate.
   The local Docker metadata database still rejects writes. That host requires recovery before local release CI can finish.
   Changed Files: The mobile package declarations, dependency locks, and override validators in both source and prepared projects.
   The prepared Xcode project, both preparation records, and `.mprlab/ISSUES.md` also changed.
-
 - [x] [B125] (P0) Preserve the selected widget input after the panel opens.
   Goal: Keep message text in the message field during widget submission.
   Requirements:
@@ -1522,7 +1442,6 @@ Pull request delivery remains separate.
   Independent review found no correctness issues.
   Resolution: The widget uses one immediate focus call and preserves later input selection.
   Changed Files: `web/widget.js`, `tests/specs/widget-integration.spec.js`, and `.mprlab/ISSUES.md`.
-
 - [x] [B124] (P0) Regenerate native preparation after the manifest change.
   Goal: Use the current production manifest in the prepared source record.
   Requirements:
@@ -1540,7 +1459,6 @@ Pull request delivery remains separate.
   Resolution: Both preparation records match the current inputs.
   Changed Files: `mobile/prepared/ios/LoopAware.xcodeproj/project.pbxproj`,
   `mobile/prepared/source-preparation.json`, `mobile/prepared/native-preparation.json`, and `.mprlab/ISSUES.md`.
-
 - [x] [B123] (P0) {B124} Check the current manifest fields in the config-audit test.
   Goal: Accept the current versionless manifest in the repository CI gate.
   Requirements:
@@ -1555,7 +1473,6 @@ Pull request delivery remains separate.
 
   Resolution: The assertion uses the six current manifest fields and preserves the obsolete-contract checks.
   Changed Files: `cmd/configaudit/main_test.go` and `.mprlab/ISSUES.md`.
-
 - [x] [B122] (P0) Declare execution policy in the production manifest.
   Goal: Prepare the manifest with the execution policy from this repository.
   Requirements:
@@ -1576,7 +1493,6 @@ Pull request delivery remains separate.
   Gateway B612 records the separate collection validation defect. Full lifecycle validation must wait for that correction.
   Native builds and provider operations have not verified the declared deadlines.
   Changed Files: `.mprlab/deploy/resources.yml` and `.mprlab/ISSUES.md`.
-
 - [x] [B121] (P1) Send the current mobile build request to Gateway.
   Goal: Start the selected native build with the current request contract.
   Requirements:
@@ -1600,7 +1516,6 @@ Pull request delivery remains separate.
   Changed Files:
   `mobile/scripts/build-store-artifact.mjs`, `tests/mobile/ios-release.mjs`, `tests/mobile/android-signing-source.mjs`,
   the prepared adapter, the prepared iOS project, both preparation records, and `.mprlab/ISSUES.md`.
-
 - [x] [B120] (P0) Bound recursive pattern processing in the mobile dependency.
   Goal: Pass the security audit with corrected braces depth limits.
   Requirements:
@@ -1621,7 +1536,6 @@ Pull request delivery remains separate.
   Changed Files:
   `Makefile`, `mobile/package.json`, `mobile/package-lock.json`, `mobile/scripts/audit-braces-security.mjs`,
   `mobile/vendor/braces/`, their prepared copies, the prepared iOS project, both preparation records, and `.mprlab/ISSUES.md`.
-
 - [x] [B119] (P0) Reject malformed RSA signature metadata in the Expo dependency.
   Goal: Pass the security audit with corrected RSA signature verification.
   Requirements:
@@ -1642,7 +1556,6 @@ Pull request delivery remains separate.
   Changed Files:
   `Makefile`, `mobile/package.json`, `mobile/package-lock.json`, `mobile/scripts/audit-node-forge-security.mjs`,
   `mobile/vendor/node-forge/`, their prepared copies, the prepared iOS project, both preparation records, and `.mprlab/ISSUES.md`.
-
 - [x] [B118] (P0) Validate the current Gateway manifest and native preparation.
   Goal: Pass CI after the Gateway resource-map migration.
   Requirements:
@@ -1656,8 +1569,7 @@ Pull request delivery remains separate.
   The corrected tests passed. Final `make ci` passed all 473 browser and API scenarios.
   Resolution: The manifest test uses maps. The preparation records contain current build inputs.
   The dependency audits pass with the corrected joi and brace-expansion versions.
-
-- [x] [B117] (P1) Correct the Pinguin test configuration
+- [x] [B117] (P1) Correct the Pinguin test configuration.
   Goal:
   Start the notification service for the integration suite.
   Requirements:
@@ -1677,7 +1589,6 @@ Pull request delivery remains separate.
   Changed Files:
   `configs/config.pinguin.yml`, `configs/.env.pinguin.example`, `configs/.env.pinguin.computercat.example`, `tests/configs/pinguin.env`,
   `tests/scripts/run-integration.sh`, `tests/scripts/test-integration-runner.sh`, and `.mprlab/ISSUES.md`.
-
 - [x] [B116] (P1) {B117} Preserve the reported traffic source.
   Goal:
   Use the page referrer for traffic attribution.
@@ -1692,7 +1603,6 @@ Pull request delivery remains separate.
   Final `make ci` passed after B117, including all 473 browser and API scenarios.
   Resolution:
   The collector preserves the reported traffic source. B117 removed the CI blocker.
-
 - [x] [B115] (P1) Preserve the order of traffic report saves.
   Goal:
   Keep the last selected sites after consecutive report changes.
@@ -1707,8 +1617,7 @@ Pull request delivery remains separate.
   Final `make ci` passed, including all 473 browser and API tests.
   Resolution:
   Report writes now run in order. Old responses cannot replace newer edits.
-
-- [x] [B114] (P1) Configure a portable JDK for signing tests
+- [x] [B114] (P1) Configure a portable JDK for signing tests.
   Goal:
   Signing integration tests must use the configured JDK on macOS and Ubuntu.
 
@@ -1742,8 +1651,7 @@ Pull request delivery remains separate.
   Changed Files:
   `Makefile`, `.github/workflows/ci.yml`, `scripts/audit-github-workflow.py`, `tests/mobile/android-signing-source.mjs`, and `.mprlab/ISSUES.md`.
   Prepared output: `source-preparation.json`, `native-preparation.json`, and `ios/LoopAware.xcodeproj/project.pbxproj` under `mobile/prepared/`.
-
-- [x] [B113] (P1) Resolve Android signing files from the selected checkout
+- [x] [B113] (P1) Resolve Android signing files from the selected checkout.
   Goal:
   The Android release adapter must read private files from the selected checkout.
 
@@ -1779,8 +1687,7 @@ Pull request delivery remains separate.
   Changed Files:
   `mobile/scripts/android-signing.mjs`, `mobile/scripts/build-store-artifact.mjs`, `tests/mobile/apple-cloud.mjs`, `tests/mobile/android-signing-source.mjs`, `README.md`, and `.mprlab/ISSUES.md`.
   Prepared output: `scripts/android-signing.mjs`, `scripts/build-store-artifact.mjs`, `source-preparation.json`, `native-preparation.json`, and `ios/LoopAware.xcodeproj/project.pbxproj` under `mobile/prepared/`.
-
-- [x] [B112] (P1) Correct package verification with npm 12
+- [x] [B112] (P1) Correct package verification with npm 12.
   Goal:
   The package verifier must verify the generated artifact and its installation.
 
@@ -1809,8 +1716,7 @@ Pull request delivery remains separate.
 
   Changed Files:
   `clients/react-native/package.json`, `clients/react-native/scripts/verify-package.mjs`, `clients/react-native/scripts/verify-package.test.mjs`, and `.mprlab/ISSUES.md`.
-
-- [x] [B111] (P1) Use an integer for the Android version code
+- [x] [B111] (P1) Use an integer for the Android version code.
   Goal:
   Gradle must use the supplied Android version code as an integer.
 
@@ -1842,8 +1748,7 @@ Pull request delivery remains separate.
   Changed Files:
   `Makefile`, `tests/mobile/android-config.mjs`, `mobile/plugins/withStoreBuild.cjs`, and `.mprlab/ISSUES.md`.
   Prepared output: `android/app/build.gradle`, `plugins/withStoreBuild.cjs`, `native-preparation.json`, and `source-preparation.json` under `mobile/prepared/`.
-
-- [x] [B110] (P1) Preserve valid metadata and reject release cleanup errors
+- [x] [B110] (P1) Preserve valid metadata and reject release cleanup errors.
   Goal:
   The release phase must reject invalid metadata and preserve custom app values.
 
@@ -1862,8 +1767,7 @@ Pull request delivery remains separate.
   Final `make ci` passed, including 472 browser and API scenarios, backend and race tests, audits, and native bundles.
   The logs are `/tmp/loopaware-b110-preparation-corrected.log` and `/tmp/loopaware-b110-final-ci.log`.
   Existing package versions, dependency lockfiles, and app metadata stayed unchanged at Apple version 1.1.0.
-
-- [x] [B109] (P1) Select native source dependencies explicitly
+- [x] [B109] (P1) Select native source dependencies explicitly.
   Goal:
   Native dependency selection must remain unchanged when a prebuilt service is unavailable.
 
@@ -1884,8 +1788,7 @@ Pull request delivery remains separate.
   The preparation log is `/tmp/loopaware-native-review-preparation.log`.
   Final `make ci` passed, including 472 browser and API scenarios.
   The final log is `/tmp/loopaware-native-review-final-ci.log`.
-
-- [x] [B108] (P1) Reject native dependency property errors
+- [x] [B108] (P1) Reject native dependency property errors.
   Goal:
   CocoaPods must reject absent or malformed dependency properties.
 
@@ -1902,8 +1805,7 @@ Pull request delivery remains separate.
   The focused logs are `/tmp/loopaware-b108-initial.log` and `/tmp/loopaware-b108-fixed.log`.
   Final `make ci` passed, including 472 browser and API scenarios.
   The final log is `/tmp/loopaware-native-review-final-ci.log`.
-
-- [x] [B107] (P1) Remove the missing native test target from the shared scheme
+- [x] [B107] (P1) Remove the missing native test target from the shared scheme.
   Goal:
   The shared scheme must reference only targets in the prepared Xcode project.
 
@@ -1920,8 +1822,7 @@ Pull request delivery remains separate.
   The focused logs are `/tmp/loopaware-b107-initial.log` and `/tmp/loopaware-b107-fixed.log`.
   Final `make ci` passed, including 472 browser and API scenarios.
   The final log is `/tmp/loopaware-native-review-final-ci.log`.
-
-- [x] [B105] (P1) Save the production environment for Xcode phases
+- [x] [B105] (P1) Save the production environment for Xcode phases.
   Goal:
   Use the production Expo config in each Xcode build phase.
 
@@ -1941,8 +1842,7 @@ Pull request delivery remains separate.
 
   Changed Files:
   `Makefile`, `mobile/cloud/ci_post_clone.sh`, `tests/mobile/apple-native.mjs`, `README.md`, and the prepared native output.
-
-- [x] [B106] (P1) Align the Apple version with the release decision
+- [x] [B106] (P1) Align the Apple version with the release decision.
   Goal:
   Use the allocated release version in the prepared Apple project.
 
@@ -1963,7 +1863,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `mobile/app.config.js`, `tests/mobile/apple-native.mjs`, `README.md`, and the prepared native output.
-
 - [x] [B104] (P1) Start CI for every pull request to master.
   Goal:
   Start the required `test` check for all pull requests to `master`.
@@ -1987,7 +1886,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `.github/workflows/ci.yml`, `scripts/audit-github-workflow.py`, and `.mprlab/ISSUES.md`.
-
 - [x] [B103] (P1) Update the mobile YAML parser dependency.
   Goal:
   Pass the mobile dependency audit with the current parser.
@@ -2004,8 +1902,6 @@ Pull request delivery remains separate.
   Resolution:
   - The override, lockfile, and configuration validator use `js-yaml` 4.3.2.
   - `make mobile-check`, `make security-audit`, and final `make ci` passed on September 8, 2026.
-
-
 - [!] [B101] (P1) {B102} Keep the site list position after site selection.
   Goal:
   The selected site stays visible when the user selects a site near the end of the list.
@@ -2039,7 +1935,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `.mprlab/ISSUES.md`, `web/app/index.html`, `tests/specs/dashboard-site-actions.spec.js`, and `tests/package.json`.
-
 - [ ] [B102] (P1) Correct the mobile XML dependency audit failure.
   Goal:
   The mobile dependency set passes the required security audit.
@@ -2052,7 +1947,6 @@ Pull request delivery remains separate.
   - Initial and final B101 CI runs failed for `@xmldom/xmldom` advisory `GHSA-6gmq-8vp8-gcm6`.
   - The audit reported one moderate vulnerability in the mobile dependency set.
   - Run `make mobile-check` and `make ci` after the dependency correction.
-
 - [x] [B100] (P0) Align the React Native package with release `v1.0.2`.
   Goal:
   The React Native source package must identify the release that the gateway selects.
@@ -2084,7 +1978,6 @@ Pull request delivery remains separate.
   Changed Files:
   `.mprlab/ISSUES.md`, `clients/react-native/package.json`, and
   `clients/react-native/package-lock.json`.
-
 - [x] [B099] (P0) Remove the integration lock after each normal test run.
   Goal:
   The integration runner must remove its topology lock before a sequential test run starts.
@@ -2112,7 +2005,6 @@ Pull request delivery remains separate.
   - The runner test verifies lock removal after each sequential run.
   - `make test-integration-runner` passed.
   - The final `make ci` run passed all 457 integration scenarios.
-
 - [x] [B098] (P0) Align the React Native package with release `v1.0.1`.
   Goal:
   The React Native source package must identify the release that the gateway selects.
@@ -2140,7 +2032,6 @@ Pull request delivery remains separate.
   - The red `make release` run rejected source version `1.0.0`.
   - `make client-react-native-check` passed for version `1.0.1`.
   - The final `make ci` run passed all 457 integration scenarios.
-
 - [x] [B097] (P0) Align the React Native package with the release version.
   Goal:
   The gateway selects `v1.0.0`, but the React Native package declares version `0.8.0`.
@@ -2163,7 +2054,6 @@ Pull request delivery remains separate.
   - `.mprlab/ISSUES.md`
   - `clients/react-native/package-lock.json`
   - `clients/react-native/package.json`
-
 - [x] [B096] (P0) {B080} Remove the remaining app-owned Pages metadata.
   Goal:
   The gateway release rejects `web/.nojekyll` because the gateway owns each generated Pages metadata file.
@@ -2184,7 +2074,6 @@ Pull request delivery remains separate.
   Changed Files:
   - `.mprlab/ISSUES.md`
   - `web/.nojekyll` (removed)
-
 - [x] [B095] (P0) Keep one owner for the integration test topology.
   Goal:
   The integration runner uses unique project names with one fixed port and subnet. A stale stack prevents the canonical CI boundary.
@@ -2210,7 +2099,6 @@ Pull request delivery remains separate.
   - `Makefile`
   - `tests/scripts/run-integration.sh`
   - `tests/scripts/test-integration-runner.sh`
-
 - [x] [B093] (P1) Align the container audit with the approved Go image.
   Goal:
   The container audit rejects the approved Go build image after Dependabot updates the image digest.
@@ -2232,7 +2120,6 @@ Pull request delivery remains separate.
   Changed Files:
   - `.mprlab/ISSUES.md`
   - `scripts/audit-container-bases.sh`
-
 - [x] [B092] (P0) {B088} Set the React Native package version to `0.8.0`.
   Goal:
   The gateway rejects the LoopAware release because the React Native package
@@ -2255,7 +2142,6 @@ Pull request delivery remains separate.
   - `.mprlab/ISSUES.md`
   - `clients/react-native/package.json`
   - `clients/react-native/package-lock.json`
-
 - [x] [B094] (P1) Keep the mobile dependency update on the Expo 57 contract.
   Goal:
   Dependabot selects React Native 0.87.0 for Expo 57. The mobile validator also rejects the selected Expo patch set.
@@ -2283,7 +2169,6 @@ Pull request delivery remains separate.
   - `mobile/package.json`
   - `mobile/package-lock.json`
   - `mobile/scripts/validate-mobile-config.mjs`
-
 - [x] [B091] (P1) Align the mobile dependency validator with the package contract.
   Goal:
   The mobile dependency update changes the supported package versions. The
@@ -2305,7 +2190,6 @@ Pull request delivery remains separate.
   Changed Files:
   - `.mprlab/ISSUES.md`
   - `mobile/scripts/validate-mobile-config.mjs`
-
 - [x] [B090] (P0) Use Go 1.26.6 for repository builds.
   Goal:
   GitHub Actions uses Go 1.26.5. The security audit finds five reachable
@@ -2325,7 +2209,6 @@ Pull request delivery remains separate.
   - `make security-audit` passed with zero reachable vulnerabilities.
   - `make config-audit` passed.
   - `make ci` passed with 456 integration scenarios.
-
 - [x] [B089] (P0) Use the patched mobile Nano ID package.
   Goal:
   The mobile audit rejects `nanoid` version `3.3.17` under advisory
@@ -2345,7 +2228,6 @@ Pull request delivery remains separate.
   - `make security-audit` passed.
   - `make mobile-check` passed.
   - `make ci` passed with 456 integration scenarios.
-
 - [x] [B088] (P0) {I035,B087} Align the React Native package version with the application release.
   Goal:
   The gateway can prepare the next LoopAware release with the specified React
@@ -2365,7 +2247,6 @@ Pull request delivery remains separate.
   - The React Native package check passed for version `0.7.53`.
   - `make ci` passed with 456 integration scenarios after the B090 merge.
   - The Go security audit found zero reachable vulnerabilities with Go 1.26.6.
-
 - [x] [B087] (P0) Keep the deployment manifest on the canonical schema-v4 contract.
   ### Summary
   The application still declared schema v3, kept release policy in `.mprlab/release.yml`, and declared image visibility after the gateway moved those concerns into one schema-v4 `resources.yml` contract.
@@ -2377,7 +2258,6 @@ Pull request delivery remains separate.
   Migrated the manifest to schema v4, embedded `release.scheme: semver`, removed image visibility, and deleted `.mprlab/release.yml`. The complete `make ci` gate passed, including dependency security, Go race coverage, mobile checks, and 456 Playwright/API integration scenarios.
   ### Changed Files
   `.mprlab/deploy/resources.yml`, `.mprlab/release.yml`, `.mprlab/ISSUES.md`.
-
 - [x] [B001] (P1) Stabilize seeded dashboard auth after login redirects.
   ### Summary
   A release run timed out in `dashboard-allowed-origins.spec.js` because `openDashboard()` reached `/login` while waiting for the MPR UI testing auth helper, then waited for dashboard account fields that cannot exist on the landing page.
@@ -2829,7 +2709,6 @@ Pull request delivery remains separate.
   Moved release preparation, container publication, mobile-package verification, and Pages artifact preparation/deployment into the LoopAware checkout and removed the mutable sibling-tool path from the release adapters and validator. Repaired the repository-owned Pages deployer so manifest parsing completes under the supported macOS Bash, added bounded black-box coverage for source-versus-release commit provenance and `.nojekyll`, and added a verification-only Pages artifact path that performs no branch mutation. Validation passed with `make release-pages-contract-check`, `make release-workflow-check`, `make test`, `make lint`, and final `make ci` with 454 Playwright/API integration specs.
   ### Changed Files
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, `scripts/release/prepare_container_artifact.sh`, `scripts/release/prepare_pages_artifact.sh`, `scripts/release/prepare_release.sh`, `scripts/release/publish_container_artifacts.sh`, `scripts/release/publish_release.sh`, `scripts/release/release_helper.py`, `scripts/release/deploy_pages_artifact.sh`, `scripts/test-release-tooling.sh`, `scripts/validate-release-workflow.mjs`.
-
 - [x] [B040] (P0) Make deployment readiness provable before production mutation.
   ### Summary
   `make deploy` reached independent late failures for a missing cross-repo env value and malformed gateway Ansible YAML, while the existing local preflight could still pass with mismatched LoopAware-to-Pinguin credentials, incomplete target dependency closure, silently dropped runtime assets, and an unreadable repository-owned Pages deployer. At discovery time, there was no single non-deploying command that exercised the exact published release and gateway target contract.
@@ -2848,7 +2727,6 @@ Pull request delivery remains separate.
   Passed shell/Python syntax checks, `git diff --check`, `make config-audit`, `make release-workflow-check`, `make test-unit`, `make deploy-dry-run-contract-check`, the pinned app-owned Ansible local preflight and deploy-playbook syntax check, the gateway generic app-resource validator with every relocated `.mprlab/deploy/ansible/tasks/*` entrypoint, live read-only TAuth/Pinguin dependency canaries, `make test-integration-api` with all 133 API tests, and final `make ci` with all 455 integration tests after the layout correction. No production apply or Pages mutation was run.
   ### Changed Files
   `PLAN.md`, `.gitignore`, `.mprlab/ISSUES.md`, `.mprlab/deploy/resources.yml`, `.mprlab/deploy/docker-compose.yml`, `.mprlab/deploy/ansible/ansible.cfg`, `.mprlab/deploy/ansible/inventory/hosts.yml.example`, `.mprlab/deploy/ansible/playbooks/deploy.yml`, `.mprlab/deploy/ansible/playbooks/preflight-local.yml`, `.mprlab/deploy/ansible/tasks/deploy.yml`, `.mprlab/deploy/ansible/tasks/preflight.yml`, `.mprlab/deploy/ansible/tasks/resolve-image.yml`, `.mprlab/deploy/ansible/tasks/validate.yml`, `.mprlab/deploy/ansible/tasks/verify.yml`, `Makefile`, `README.md`, `cmd/configaudit/main.go`, `cmd/server/main.go`, `cmd/server/routes.go`, `configs/.env.ghttp.computercat.example`, `configs/.env.ghttp.example`, `scripts/deploy.sh`, `scripts/run-app-ansible-deploy.sh`, `scripts/test-deploy-dry-run.sh`, `scripts/validate-release-workflow.mjs`, `scripts/verify-loopaware-dependency-contract.py`, `tests/configs/ghttp.env`, and `tests/specs/api-public.spec.js`.
-
 - [x] [B041] (P1) Make logout redirect observation race-free in the browser harness.
   ### Summary
   Final `make ci` intermittently timed out in `logout-hardening.spec.js` after the page had already reached `/login`, because the shared helper registered its redirect waiter after a fast navigation and converted two expired waiters into an `AggregateError` without rechecking the current URL.
@@ -2861,7 +2739,6 @@ Pull request delivery remains separate.
   Changed the shared logout observer to accept a completed `/login` navigation before registering waiters and to recheck the current URL after both asynchronous signals expire. The focused 14-test logout hardening suite passed, followed by final `make ci` with all 454 Playwright/API integration specs.
   ### Changed Files
   `PLAN.md`, `.mprlab/ISSUES.md`, `tests/helpers/fixtures.js`.
-
 - [!] [B042] (P0) Make the release, publish, and deploy lifecycle fail before durable external mutation.
   ### Summary
   The prior deployment dry-run pass was insufficient operational proof, and the top-level lifecycle had no phase-correct readiness gates. `make publish` could durably mutate GitHub, GHCR, and App Store Connect before discovering that Google Play was disabled or inaccessible; Android `--dry-run` validated only local artifacts and did not authenticate to the Android Publisher API. The deploy dry run could also be weakened by skip flags, and an explicitly selected stale release tag was not required to match repository `HEAD`.
@@ -2887,7 +2764,6 @@ Pull request delivery remains separate.
 
   ### Changed Files
   `PLAN.md`, `.dockerignore`, `.mprlab/ISSUES.md`, `Makefile`, `README.md`, `configs/.env.loopaware.computercat.example`, `configs/.env.loopaware.example`, `mobile/scripts/build-android-bundle.mjs`, `mobile/scripts/build-ios-archive.mjs`, `mobile/scripts/publish-android-play.mjs`, `mobile/scripts/submit-ios.mjs`, `mobile/scripts/validate-mobile-config.mjs`, `scripts/deploy.sh`, `scripts/publish-mobile.sh`, `scripts/publish-preflight.sh`, `scripts/publish-react-native.sh`, `scripts/publish-release.sh`, `scripts/publish.sh`, `scripts/release.sh`, `scripts/release-preflight.sh`, `scripts/release/deploy_pages_artifact.sh`, `scripts/release/docker_identity.sh`, `scripts/release/load_release_env.sh`, `scripts/release/parse_release_env.py`, `scripts/release/prepare_container_artifact.sh`, `scripts/release/prepare_release.sh`, `scripts/release/publish_container_artifacts.sh`, `scripts/release/publish_release.sh`, `scripts/release/record_publication.sh`, `scripts/release/release_helper.py`, `scripts/release/repository_identity.sh`, `scripts/release/run_lifecycle.sh`, `scripts/release/verify_staged_artifacts.py`, `scripts/release/with_lifecycle_lock.sh`, `scripts/test-deploy-dry-run.sh`, `scripts/test-ios-npm-publication.sh`, `scripts/test-lifecycle-orchestration.sh`, `scripts/test-publish-preflight.sh`, `scripts/test-release-tooling.sh`, `scripts/test-staged-release-artifacts.sh`, `scripts/validate-release-workflow.mjs`, and `tests/scripts/run-integration.sh`.
-
 - [x] [B043] (P1) Remove the undeclared `uv` dependency from release workflow validation.
   ### Summary
   PR #277's `Go CI / test` job reaches `make release-pages-contract-check` and fails with `/usr/bin/env: 'uv': No such file or directory`. The repository-owned release helper declares no third-party Python dependencies but uses `uv run --script` as its executable boundary, while the canonical GitHub Actions job installs Python but not `uv`.
@@ -2906,7 +2782,6 @@ Pull request delivery remains separate.
 
   ### Changed Files
   `PLAN.md`, `.github/workflows/ci.yml`, `.mprlab/ISSUES.md`, `scripts/publish-mobile.sh`, `scripts/publish-react-native.sh`, `scripts/release-preflight.sh`, `scripts/release/prepare_release.sh`, `scripts/release/publish_container_artifacts.sh`, `scripts/release/publish_release.sh`, `scripts/release/release_helper.py`, `scripts/test-release-tooling.sh`, `scripts/test-staged-release-artifacts.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B044] (P1) Make the lifecycle Bash-function rejection probe portable to Linux CI.
   ### Summary
   PR #277's `lifecycle-orchestration-contract-check` passes on macOS but fails silently on Ubuntu when it expects `/bin/sh` to preserve an injected `BASH_FUNC_git%%` environment entry. Ubuntu's `dash` removes that non-POSIX key before `run_lifecycle.sh` can inspect it; the injected function does not execute, but the test incorrectly requires the runner's rejection message.
@@ -2920,7 +2795,6 @@ Pull request delivery remains separate.
   `make lifecycle-orchestration-contract-check` passed locally and the complete contract script passed in a clean Ubuntu 24.04 container. `make release-workflow-check`, `bash -n scripts/test-lifecycle-orchestration.sh`, `git diff --check`, and final `make ci` passed; the final integration run completed all 454 Playwright/API specs.
   ### Changed Files
   `PLAN.md`, `.mprlab/ISSUES.md`, and `scripts/test-lifecycle-orchestration.sh`.
-
 - [x] [B045] (P0) Make remote release-tag verification portable to the production Mac.
   Goal:
   Prevent `make release` from failing before preparation when macOS BSD `awk` parses the remote annotated-tag resolver.
@@ -2942,7 +2816,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.github/workflows/ci.yml`, `.mprlab/ISSUES.md`, `scripts/release/repository_identity.sh`, `scripts/test-lifecycle-orchestration.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B046] (P0) Surface iOS artifact preparation failures at the failing builder.
   Goal:
   Prevent `make release` and `make release-dry-run` from masking a failed iOS archive step and reporting only a missing-payload inventory error after later artifact builders succeed.
@@ -2965,7 +2838,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, `mobile/package.json`, `mobile/package-lock.json`, `mobile/scripts/build-ios-archive.mjs`, `mobile/scripts/validate-mobile-config.mjs`, `scripts/test-staged-release-artifacts.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B047] (P0) Keep container archive image identity aligned with the staged descriptor.
   Goal:
   Prevent `make release` from failing staged artifact verification when Docker reports an inspect image ID that differs from the saved archive config digest.
@@ -2987,7 +2859,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `scripts/release/container_archive_image_id.py`, `scripts/release/prepare_container_artifact.sh`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, `scripts/test-release-tooling.sh`, `scripts/test-staged-release-artifacts.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B048] (P0) Allow attestation sidecars on the mutable container `latest` tag.
   Goal:
   Prevent `make publish` from failing preflight when the existing mutable `ghcr.io/tyemirov/loopaware:latest` index contains one deployable `linux/amd64` manifest plus Docker's `unknown/unknown` attestation sidecar.
@@ -3009,7 +2880,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B049] (P0) Make seeded dashboard authentication atomic with header readiness.
   Goal:
   Prevent the black-box integration suite from intermittently failing with `loopaware.header_missing` when the dashboard redirects between the helper's header-readiness check and its seeded MPR UI authentication call.
@@ -3033,7 +2903,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, and `tests/helpers/fixtures.js`.
-
 - [x] [B050] (P0) Make remote release refs authoritative and transactional.
   Goal:
   Prevent a local-only or replayed release tag from blocking preparation, and prevent publication from advancing `origin/master` without publishing the matching release tag.
@@ -3060,7 +2929,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `CHANGELOG.md`, `README.md`, `scripts/release/prepare_release.sh`, `scripts/release/release_helper.py`, `scripts/release/repository_identity.sh`, `scripts/test-lifecycle-orchestration.sh`, `scripts/test-release-tooling.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B051] (P0) Fail closed while building the React Native release artifact.
   Goal:
   Prevent the exact-commit React Native artifact builder from reporting success and staging a package without compiled outputs after its clean dependency install fails.
@@ -3085,7 +2953,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, `scripts/test-staged-release-artifacts.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B052] (P0) Follow the GHCR Bearer challenge during push-authority preflight.
   Goal:
   Let `make publish` prove GHCR write authority with valid GitHub Package credentials instead of failing when the registry correctly returns its initial authentication challenge.
@@ -3110,7 +2977,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B053] (P0) Rebuild the release-preflight fixes on clean history and parse GHCR challenges semantically.
   Goal:
   Keep the aborted local `v0.7.44` release commit out of the proposed change while accepting valid GHCR Bearer challenges regardless of authentication-parameter order or optional whitespace.
@@ -3136,7 +3002,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, `scripts/test-staged-release-artifacts.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B054] (P0) Accept GHCR's current repository-scoped upload session location.
   Goal:
   Let `make publish` complete its non-pushing GHCR authority check when the registry returns its current singular `blobs/upload/<session>` location after creating the temporary upload session.
@@ -3160,7 +3025,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B055] (P0) Recover release preparation from stale unpublished changelog sections.
   Goal:
   Let `make release` reuse the next remote-authoritative version when an earlier failed publication left release commits and duplicate changelog sections on the default branch without publishing the corresponding remote tag.
@@ -3186,7 +3050,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `scripts/release/prepare_release.sh`, `scripts/release/release_helper.py`, `scripts/test-release-tooling.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B056] (P0) Use the standard Docker flow for GHCR publication.
   Goal:
   Publish LoopAware containers through GHCR's supported Docker client path without maintaining a parallel Registry v2 implementation.
@@ -3212,7 +3075,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B057] (P0) Validate the exact iOS artifact with App Store Connect API-key authentication.
   Goal:
   Restore `make publish` by removing the unsupported App Store Connect provider-list operation from the iOS publication preflight.
@@ -3237,7 +3099,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, `README.md`, `mobile/scripts/submit-ios.mjs`, `mobile/scripts/validate-mobile-config.mjs`, `scripts/publish-mobile.sh`, `scripts/test-ios-npm-publication.sh`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B058] (P0) Prove npm publication authority at the prepared package boundary.
   Goal:
   Restore `make publish` after iOS validation by replacing the broad npm user-package listing with a package-scoped write-authority check for `@loopaware/react-native`.
@@ -3262,7 +3123,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `scripts/publish-react-native.sh`, `scripts/test-ios-npm-publication.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B059] (P0) Push the canonical single-platform manifest to GHCR.
   Goal:
   Restore container publication by ensuring the versioned `linux/amd64` tag contains the deployable image manifest that the immutable registry verifier expects, not BuildKit's enclosing OCI index and attestation sidecar.
@@ -3287,7 +3147,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `scripts/release/publish_container_artifacts.sh`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B060] (P0) Replace the Google Play internal track with one completed release.
   Goal:
   Complete mobile publication by sending the canonical Google Play track shape instead of appending a second completed release that the Android Publisher API rejects.
@@ -3312,7 +3171,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `mobile/scripts/publish-android-play.mjs`, `scripts/test-publish-preflight.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B061] (P0) Replace the raw Ansible become prompt with the gateway credential boundary.
   Goal:
   Keep `make deploy` on the canonical app-owned deployment controller while removing the unexplained LoopAware-only `BECOME password:` prompt.
@@ -3337,7 +3195,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `scripts/run-app-ansible-deploy.sh`, `scripts/test-deploy-dry-run.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B062] (P0) Recover an untagged release commit idempotently.
   Goal:
   Let `make release && make publish` converge when the remote default branch already contains the exact canonical release commit but the matching stable tag and prepared manifest were never created.
@@ -3363,7 +3220,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `scripts/deploy.sh`, `scripts/release-preflight.sh`, `scripts/release/prepare_release.sh`, `scripts/release/repository_identity.sh`, `scripts/test-lifecycle-orchestration.sh`, `scripts/test-staged-release-artifacts.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B063] (P0) Make protected dashboard authentication readiness event-driven.
   Goal:
   Prevent a cold or delayed initial `mpr-ui` load from redirecting an authenticated dashboard test to `/login` and leaving dashboard hydration waiting on elements that cannot appear there.
@@ -3390,7 +3246,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `web/header-auth.js`, `tests/helpers/fixtures.js`, `tests/specs/header-auth-state.spec.js`, and `tests/specs/dashboard-auto-logout.spec.js`.
-
 - [x] [B064] (P1) Restore authentication before inspecting protected-page assets.
   Goal:
   Ensure dashboard and dashboard-preview asset checks validate the requested protected page instead of racing an authentication redirect to `/login`.
@@ -3438,7 +3293,6 @@ Pull request delivery remains separate.
 
   Follow-up Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `tests/helpers/fixtures.js`, and `tests/specs/header-auth-state.spec.js`.
-
 - [x] [B065] (P1) Make lifecycle targets safe to inspect with Make dry-run mode.
   ### Summary
   The aggregate gateway workflow verifier uses Make's no-execute mode to inspect app-owned release, publish, and deploy recipes without activating them, but LoopAware rejects that standard planning mode before emitting its lifecycle plan.
@@ -3452,7 +3306,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `CHANGELOG.md`, `Makefile`, `scripts/test-lifecycle-orchestration.sh`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B066] (P1) Measure deployable Linux memory instead of unused pages.
   ### Summary
   Production preflight rejected `tutosh` because Ansible reported 447 MiB of completely unused memory, even though Linux reported 3,808 MiB available to start a deployment without swapping. The preflight must measure deployable capacity rather than requiring the page cache to be empty.
@@ -3468,7 +3321,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `.mprlab/deploy/ansible/tasks/preflight.yml`, `README.md`, and `scripts/validate-release-workflow.mjs`.
-
 - [x] [B067] (P1) Verify the app-owned TAuth tenant contract without obsolete dotenv metadata.
   ### Summary
   Production preflight fails before deployment because the dependency verifier still requires `TAUTH_TENANT_ID_LOOPAWARE` and `TAUTH_SESSION_COOKIE_NAME_LOOPAWARE` in the shared TAuth dotenv. The app-owned `tauth_tenant` resource now owns those stable values, and the active gateway environment intentionally contains only the LoopAware signing secret.
@@ -3486,7 +3338,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `.mprlab/deploy/ansible/tasks/preflight.yml`, `Makefile`, `scripts/test-loopaware-dependency-contract.sh`, `scripts/validate-release-workflow.mjs`, and `scripts/verify-loopaware-dependency-contract.py`.
-
 - [x] [B068] (P0) Restore the production login control after mpr-ui config rejection.
   Goal:
   Restore the visible Google login control on the production landing page by bringing LoopAware's browser auth configuration onto the current shared `mpr-ui` contract.
@@ -3513,7 +3364,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `.mprlab/deploy/docker-compose.yml`, `README.md`, `cmd/configaudit/main.go`, `cmd/configaudit/main_additional_test.go`, `cmd/configaudit/main_test.go`, `docker-compose.yml`, `docker-compose.computercat.yml`, `web/config-ui.yaml`, `tests/helpers/externalAssets.js`, and `tests/specs/header-auth-state.spec.js`.
-
 - [x] [B069] (P0) Require signed tokens for public subscription state changes.
   Goal:
   Prevent unauthenticated callers from discovering or changing subscription state with only a site ID and email address.
@@ -3538,7 +3388,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `ARCHITECTURE.md`, `README.md`, `docs/LA-100-email-subscriptions.md`, `docs/LA-116-split-frontend-backend.md`, `cmd/server/main.go`, `cmd/server/routes.go`, `internal/api/public.go`, `internal/api/public_handlers_additional_test.go`, `internal/api/public_subscription_errors_test.go`, `internal/api/public_test.go`, `tests/helpers/api.js`, and `tests/specs/api-public.spec.js`.
-
 - [x] [B070] (P0) Prevent stored script execution in traffic path rendering.
   Goal:
   Render attacker-controlled visit paths as inert text on the authenticated traffic test page.
@@ -3562,7 +3411,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `web/app/traffic-test/index.html`, and `tests/specs/traffic-test-page.spec.js`.
-
 - [x] [B071] (P0) Remove known vulnerable dependencies and unsupported container bases.
   Goal:
   Make shipped Go, JavaScript, mobile, and container artifacts use current supported dependency contracts with repeatable vulnerability checks.
@@ -3587,7 +3435,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Dockerfile`, `Makefile`, `README.md`, `go.mod`, `go.sum`, `mobile/eas.json`, `mobile/package.json`, `mobile/package-lock.json`, `mobile/scripts/validate-mobile-config.mjs`, and `scripts/audit-container-bases.sh`.
-
 - [x] [B072] (P0) Enforce least-privilege GitHub repository controls.
   Goal:
   Protect production branches and automation from mutable actions, writable default tokens, unreviewed changes, and disabled security scanning.
@@ -3612,7 +3459,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `Makefile`, `README.md`, `scripts/audit-github-workflow.py`, and `scripts/audit-github-repository.sh`; live GitHub repository settings were also updated.
-
 - [x] [B073] (P1) Pin browser dependencies and enforce a static-hosting CSP.
   Goal:
   Make browser dependency delivery reproducible and constrain executable content on the GitHub Pages frontend.
@@ -3636,7 +3482,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, `README.md`, `configs/content-security-policy.txt`, `docker-compose.yml`, `docker-compose.computercat.yml`, `tests/docker-compose.yml`, `tests/package.json`, `tests/helpers/externalAssets.js`, `tests/specs/header-auth-state.spec.js`, `tests/specs/security-headers.spec.js`, `scripts/audit-browser-assets.py`, and every `web/**/*.html` entry point.
-
 - [x] [B074] (P1) Define trusted proxy and edge metadata boundaries.
   Goal:
   Ensure client identity, rate limiting, and location analytics cannot be influenced by untrusted forwarding or edge-geo headers.
@@ -3660,7 +3505,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `.mprlab/deploy/resources.yml`, `Makefile`, `README.md`, `cmd/configaudit/main_test.go`, `cmd/server/main.go`, `cmd/server/main_test.go`, `configs/.env.loopaware.example`, `configs/.env.loopaware.computercat.example`, `configs/config.loopaware.yml`, `docker-compose.yml`, `docker-compose.computercat.yml`, `internal/api/middleware.go`, `internal/api/middleware_test.go`, `internal/api/public.go`, `internal/api/public_helpers_test.go`, `internal/api/public_test.go`, `internal/api/sentry.go`, `internal/api/visit_collector_additional_test.go`, `internal/serverconfig/config.go`, `tests/configs/config.loopaware.yml`, `tests/configs/loopaware.env`, `tests/docker-compose.yml`, `tests/package.json`, `tests/specs/api-admin.spec.js`, `tests/specs/api-la-sentry.spec.js`, `tests/specs/api-public.spec.js`, and `tests/specs/dashboard-traffic.spec.js`.
-
 - [x] [B075] (P1) Neutralize spreadsheet formulas in subscriber CSV exports.
   Goal:
   Prevent exported subscriber-controlled fields from executing as spreadsheet formulas.
@@ -3683,7 +3527,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `internal/api/admin.go`, and `tests/specs/api-admin.spec.js`.
-
 - [x] [B076] (P1) Bound HTTP request resources and public visit ingestion.
   Goal:
   Prevent oversized or slow requests and unbounded public visit bursts from consuming server resources.
@@ -3707,7 +3550,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `cmd/server/main.go`, `cmd/server/main_test.go`, `internal/api/middleware.go`, `internal/api/public.go`, `internal/api/visit_collector.go`, `tests/docker-compose.yml`, `tests/helpers/config.js`, `tests/scripts/run-integration.sh`, and `tests/specs/api-public.spec.js`.
-
 - [x] [B077] (P1) Enforce private modes for local secret inputs.
   Goal:
   Prevent local dotenv and private-key inputs from being group- or world-readable.
@@ -3731,7 +3573,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `cmd/configaudit/main.go`, `cmd/configaudit/main_test.go`, and `docker-compose.computercat.yml`; local permission-only changes were applied to five ignored `configs/.env.*` files.
-
 - [x] [B078] (P0) Resolve the CodeQL security findings exposed by default setup.
   Goal:
   Eliminate actionable CodeQL security paths and leave every non-production or tool-only detection with an evidence-backed disposition.
@@ -3767,7 +3608,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `README.md`, `clients/react-native/src/index.tsx`, `internal/api/middleware.go`, `internal/api/middleware_test.go`, `mobile/scripts/fix-ios-project-warnings.mjs`, `mobile/scripts/validate-mobile-config.mjs`, `tests/README.md`, `tests/helpers/config.js`, `tests/helpers/externalAssets.js`, `tests/helpers/fixtures.js`, `tests/specs/api-public.spec.js`, `tests/specs/header-auth-state.spec.js`, and `web/app/index.html`; GitHub alerts 9 and 10 also received evidence-specific false-positive dispositions before the direct test request-header flow was removed.
-
 - [x] [B079] (P1) Restore authenticated landing redirects and permit trusted browser asset connections.
   Goal:
   Make authenticated landing states resolve to the dashboard and eliminate CSP violations caused by trusted immutable browser assets.
@@ -3796,7 +3636,6 @@ Pull request delivery remains separate.
 
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `configs/content-security-policy.txt`, `docker-compose.yml`, `docker-compose.computercat.yml`, `tests/docker-compose.yml`, `tests/helpers/fixtures.js`, `tests/package.json`, `tests/specs/header-auth-state.spec.js`, `tests/specs/logout-hardening.spec.js`, `tests/specs/security-headers.spec.js`, `web/header-auth.js`, `web/index.html`, `web/login/index.html`, and the other 47 `web/**/*.html` entry points whose CSP meta declaration mirrors the canonical policy.
-
 - [x] [B080] (P0) Remove app-owned GitHub Pages domain metadata.
   Goal:
   Let the schema-v3 gateway remain the sole authority for LoopAware's GitHub
@@ -3822,7 +3661,6 @@ Pull request delivery remains separate.
   Removed `web/CNAME`. The real gateway release accepted the Pages source,
   built the exact Pages artifact, and reached the independent mobile release
   boundary without any app-owned Pages metadata exception.
-
 - [x] [B081] (P0) Build and publish native store artifacts locally.
   Goal:
   Make LoopAware release produce signed iOS and Android store artifacts on the
@@ -3884,7 +3722,6 @@ Pull request delivery remains separate.
   `mobile/scripts/build-ios-archive.mjs`,
   `mobile/scripts/publish-android-play.mjs`, and
   `mobile/scripts/validate-mobile-config.mjs`.
-
 - [x] [B082] (P0) Restore release CI after the image-size advisories.
   Goal:
   Remove the vulnerable `image-size` parser from every LoopAware-owned release
@@ -3935,7 +3772,6 @@ Pull request delivery remains separate.
   `mobile/package.json`, `mobile/package-lock.json`,
   `mobile/scripts/audit-image-size-security.mjs`, and
   `mobile/vendor/image-size/**`.
-
 - [x] [B083] (P0) Restore sealed React Native package installation.
   Goal:
   Make the release assembler install the intentionally peer-free React Native
@@ -3974,7 +3810,6 @@ Pull request delivery remains separate.
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `Makefile`, and
   `clients/react-native/.npmrc`.
-
 - [x] [B084] (P0) Ship the vendored image-size runtime.
   Goal:
   Make clean checkouts install a complete repository-owned image-size package
@@ -4010,7 +3845,6 @@ Pull request delivery remains separate.
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, `mobile/.gitignore`, and
   `mobile/vendor/image-size/dist/**`.
-
 - [x] [B085] (P0) Close the vendored TIFF descriptor race.
   Goal:
   Read TIFF metadata from one opened file identity so an attacker cannot swap
@@ -4047,7 +3881,6 @@ Pull request delivery remains separate.
   `PLAN.md`, `.mprlab/ISSUES.md`,
   `mobile/scripts/audit-image-size-security.mjs`, and
   `mobile/vendor/image-size/dist/types/tiff.js`.
-
 - [x] [B086] (P1) Make the unauthenticated dashboard redirect assertion deterministic.
   Goal:
   Keep the poisoned landing-path browser scenario synchronized with the
@@ -4079,8 +3912,8 @@ Pull request delivery remains separate.
   Changed Files:
   `PLAN.md`, `.mprlab/ISSUES.md`, and
   `tests/specs/header-auth-state.spec.js`.
-
-- [x] [B087] (P0) Use the current production site identifier.
+- [x] [B196] (P0) Use the current production site identifier.
+  Original identifier B087 also identified the deployment issue required by B088.
   Goal:
   Send LoopAware traffic and feedback data to the current production site.
 
@@ -4110,6 +3943,17 @@ Pull request delivery remains separate.
   `.mprlab/ISSUES.md`, `web/config.yml`, `web/index.html`,
   `web/login/index.html`, `web/pricing/index.html`, `web/privacy/index.html`,
   `web/terms/index.html`, and `web/app/index.html`.
+- [x] [B339] Recover traffic storage after a failed SQLite commit.
+  A busy commit left the production API unable to read and save visits until restart. Use the modernc SQLite driver through GORM and a single pooled connection. Verify contention recovery, durable counts, existing timestamps and concurrent reads and writes with a real database file.
+
+  Resolution: The GORM SQLite dialect now uses the modernc driver, UTC timestamps and one connection per pool. A file-backed test reproduced the failed commit and proved that the original writer can save again. Concurrent HTTP tests reconciled 32 saves and 32 reads. Both tests passed under the race detector.
+  Changed files: go.mod, go.sum, internal/storage/database.go, the storage and API traffic_storage_recovery_test.go files, .dockerignore, Makefile, README.md, docs/setup.md and docs/development.md.
+- [x] [B340] Distinguish unavailable traffic from missing sites and zero visits.
+  Failed lookups returned 404 and failed summaries could return zero. Preserve access control and give traffic reads and collectors a separate storage error response. Exercise empty intervals, partial failures, retries and stale dashboard requests.
+
+  Resolution: The API returns a noncacheable 503 for unavailable storage. The dashboard distinguishes failures from zero counts, ignores obsolete responses and reloads on reconnection. Race checks and focused API, dashboard and collection tests passed with real services and injected failures.
+  Changed files: the site, access, statistics, visit, portfolio and traffic handlers and tests under internal/api, web/app/index.html, tests/specs/dashboard-traffic.spec.js, tests/package.json, docs/api.md, docs/dashboard.md and docs/deployment.md.
+
 
 ## Improvements
 
@@ -4120,7 +3964,6 @@ Pull request delivery remains separate.
   Validation: The hosted setup check failed before the change and now passes for one success and nine failure scenarios. `make github-workflow-check`, the lifecycle entrypoint test, and `make validate` pass. The hosted Mobile job did not run.
   Resolution: The setup script, `ci.yml`, and the guides contain no FWD version input or requirement. The operator requested this `ci.yml` change after I086 left the file unchanged.
   Changed files include `scripts/setup-mobile-ci-gateway.mjs`, `tests/mobile/gateway-runtime-setup.mjs`, `.github/workflows/ci.yml`, `.mprlab/MOBILE-CI.md`, `.mprlab/POLICY.REPOSITORY.md`, `.mprlab/AGENTS.DEPLOYMENT.md`, `docs/deployment.md`, `docs/npm-publication.md`, and this tracker.
-
 - [x] [I086] (P1) Meet the Governor application structure and refresh the shared guides.
   Goal: The root Make targets, the pull-request unit workflow, and the shared guides follow the current Governor contract.
   Evidence: The Governor check failed before the 26.1224.224551 deployment. `make validate` was missing, `make test` ran the integration suite, no workflow ran `make test`, and 14 managed files differed from the templates.
@@ -4130,7 +3973,6 @@ Pull request delivery remains separate.
   The Governor check keeps one error: `ci.yml` runs full CI outside delivery. I083 tracks the gormigrate warning.
   Review: An independent review found no blocking defects. The workflow cache paths, the duplicate mobile command, and the missing `ci.yml` note are corrected.
   Changed files include `Makefile`, `.github/workflows/unit-tests.yml`, `tests/lifecycle-entrypoint.test.mjs`, `AGENTS.md`, the `.mprlab/` guides, `CONTRIBUTING.md`, `docs/development.md`, `docs/deployment.md`, and this tracker.
-
 - [x] [I085] (P1) Open a site from the all-sites report with the selected date range.
   Goal: A site opened from the all-sites report shows the same time interval as the report, on web and mobile.
   Evidence: With `7d` selected in mobile Statistics, a site row opened the site with the interval last used on its Traffic tab. Web report rows did not open sites.
@@ -4138,12 +3980,10 @@ Pull request delivery remains separate.
   Validation: Mobile app-flow and web surface-parity tests cover the three ranges. Mobile tests cover the return without a selection. Browser tests cover a failed schedule write and a hidden site.
   Resolution: A report row now sets the traffic interval from the report range before the site loads. Web site names in the report are buttons. The regressions failed before the change. The app-flow tests, the mobile TypeScript check, and the surface-parity and dashboard browser suites passed.
   Changed files include `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
-
-- [x] [I084] (P2) {B192} Remove the TAuth readiness check from the integration stack
+- [x] [I084] (P2) {B192} Remove the TAuth readiness check from the integration stack.
   Goal: The integration stack starts without a TAuth health check.
   The original request moved the `la-tauth` health check to `/healthz` and waited for TAuth I239 to publish that path.
   Resolution: B192 removed the TAuth service and its health check from the integration stack. TAuth I239 no longer affects this repository.
-
 - [ ] [I083] (P1) Adopt versioned schema migrations for the LoopAware database.
   Goal: LoopAware changes its persistent schema only through gormigrate schema migrations. New and existing databases get the same sequence of schema migrations.
   Smith I016 makes versioned schema migrations mandatory for each Go application with a persistent database. The Governor normalizer warns that `go.mod` requires `gorm.io/gorm` without a direct `github.com/go-gormigrate/gormigrate/v2` requirement.
@@ -4177,61 +4017,50 @@ Pull request delivery remains separate.
   - Apply the other schema migration tests in the Testing section of `.mprlab/AGENTS.GO.md`.
   - Verify that the Governor normalizer gives no schema migration warning for `go.mod`.
   - Run `make ci`.
-
 - [x] [I082] (P1) {I081} Replace the text lists below the web location map with a Locations table.
   Evidence: Below the web location map, the Locations panel prints three text lists: Locations by area, for example `California, United States · 5 unique visitors · 841 page views · IP estimate: 841 page views`, Countries without map outlines, and Location context. These lines repeat the counts in long, hard-to-read strings.
   Requirements: Show the ranked areas in one table below the map with unique visitor and page view columns, as the mobile Locations table does. Mark the evidence of each area with a pill: `Edge`, `IP estimate`, or `Edge + IP`. List browser language, browser time zone, local network, and unknown location rows in a separate `Not on the map` group. Keep the map caption and the DB-IP attribution. Show the table without the map when nothing maps, and show the locations placeholder when the report is empty.
   Validation: Browser tests confirm the table rows, pills, column counts, signal group, narrow-width fit, attribution, and the placeholder.
   Resolution: The web Locations panel renders the map, its caption, a `Locations` table, and the DB-IP attribution. The table ranks areas in report order with source pills and puts browser and network signals under `Not on the map`; the mixed-source pill lists the page views of each source on hover. Countries without an outline appear through their area rows. Surface-parity and dashboard browser tests cover the table at 375 and 1280 pixels, the table-only state, and the placeholder; `docs/dashboard.md` describes the table.
-
 - [x] [I081] (P1) {F028,B189} Show city-level IP estimates on the location maps.
   Evidence: The location maps shade only countries for most traffic. F028 projects the DB-IP IP to City Lite source to country and first-level region, so the bundled snapshot discards the city names and coordinates of the source. Before F028, map points came from browser time zones placed at each zone's reference city, so all visitors on `America/New_York` appeared at New York.
   Requirements: Keep the English city name and coordinates of each DB-IP network in the bundled snapshot. Add a map point for each IP-estimated city that agrees with the counted area, labeled as an IP estimate. Keep trusted edge coordinates as the preferred point source. Show city-level IP estimates in web, mobile, the traffic export location label, the privacy page, and the documentation.
   Validation: Unit and HTTP tests cover city lookups, point aggregation, and area agreement. Browser and mobile app-flow tests cover IP city points and their labels.
   Resolution: The bundled snapshot is now the gzip-compressed `configs/geoip/dbip-city.mmdb.gz` (`DBIP-City`) with English city names and coordinates; the loader verifies it at startup within a 512 MiB size limit. One resolver feeds the location report, recent visits, and the CSV export. The locations API replaced `edge_points` with `points`. A visit without trusted edge coordinates adds an `ip_geo` city point when the estimate agrees with the counted country, region, and any edge city; point confidence averages edge observations only. Web and mobile label IP points as estimates, and web map labels no longer overlap. Privacy, resource, API, dashboard, setup, and snapshot documents describe city estimates.
-
 - [ ] [I080] (P2) Put sign-in in the public landing hero.
   Evidence: The hero buttons on `/` and `/login` are View licensing and Explore resources. The closing call to action reads Use the header sign-in. The page shows no image of the dashboard.
   Requirements: Put the shared Google sign-in action in the hero with one line about the next step. Add a current dashboard screenshot and a widget example. Shorten the headline to one promise, and keep the four collectors as the second section.
   Validation: Public page browser tests confirm the hero sign-in action and the canonical metadata of `/` and `/login`.
-
 - [ ] [I079] (P1) Apply one design system to the public pages, dashboard, and test pages.
   Evidence: Public pages use a dark theme with a display typeface and yellow accents. The dashboard uses default Bootstrap light styling with blue accents. The widget test page uses a black header on a white page. In a new browser profile, public pages open in the dark theme and the dashboard opens in the light theme.
   Requirements: Define shared color, type, spacing, and radius tokens through the shared `mpr-ui` layer, and apply them to every surface. Use one theme preference across public pages, the dashboard, and test pages.
   Validation: Browser tests confirm the shared tokens and theme persistence across a public page, the dashboard, and a test page. Capture light and dark screenshots of each surface.
-
 - [ ] [I078] (P1) Split the web dashboard page into ES modules.
   Evidence: `web/app/index.html` has 10,030 lines, including about 8,560 lines of inline script for every dashboard view. `.mprlab/AGENTS.FRONTEND.md` requires ES modules, `// @ts-check`, and JSDoc contracts.
   Requirements: Move the dashboard script into ES modules for the site list, site tabs, feedback, subscribers, traffic, health, LA Sentry, reports, account settings, and the API client. Keep endpoint paths and labels in shared constants. Keep public behavior unchanged.
   Validation: The existing dashboard browser suites pass before and after the refactor. Browser type checks cover the new modules.
-
 - [ ] [I077] (P2) Make field help and section tabs usable by keyboard and on narrow screens.
   Evidence: The help buttons beside Name, Allowed origins, and Owner email use `tabindex="-1"` with focus-triggered popovers, so keyboard users cannot open them. The section tabs use `role="tab"` without a `tablist` container or `aria-controls`. At a width of 390 pixels, the six tabs wrap into two rows.
   Requirements: Make each help control reachable and operable by keyboard. Complete the tab semantics, including arrow-key navigation. Keep the tabs on one scrollable row on narrow screens.
   Validation: Browser tests cover keyboard access to help, keyboard tab navigation, and the 390-pixel tab layout.
-
 - [ ] [I076] (P2) Use one name for each concept across the web dashboard.
   Evidence: The dashboard uses `LA Sentry` for the errors tab, `Admin` for a tab that contains only team members, `Traffic widget` for the traffic pixel, a `Subscriptions` tab with a `Subscribers widget` card, both `Download CSV` and `Export CSV`, and `Login` and `Logout` header labels. The Reports header control is an unlabeled chart icon, and Account Settings contains an All sites traffic shortcut. Web traffic intervals run from 1 day to All, the report preview has no All option, and the mobile app runs from All to 1d.
   Suggested names: Errors, Team, Traffic snippet, Subscribers, Export CSV, Sign in, and Sign out.
   Requirements: Select one term for each concept. Apply it to the web dashboard, public header, test pages, mobile app, and `docs/dashboard.md`, and record new terms in `.mprlab/TERMINOLOGY.md`. Give the Reports header control a visible label. Move the All sites traffic shortcut from Account Settings to the header navigation. Use one interval order and one interval set on every traffic surface.
   Validation: Browser and mobile flow tests assert the selected labels and interval order.
-
 - [ ] [I075] (P1) Show complete feedback timestamps and a clear notification state.
   Evidence: The Feedback table shows only a date because `formatTimestamp` uses `toLocaleDateString`. The Delivery column shows `no` when the owner notification was not mailed or texted.
   Requirements: Show the relative time, and make the exact local date and time available on hover and to assistive technology. Rename Delivery to Owner notified, and show Mailed, Texted, or Not sent.
   Validation: Browser tests check the rendered times and each notification state.
-
 - [ ] [I074] (P1) Relax the default dashboard auto logout.
   Evidence: `normalizeAutoLogoutSettings` in `web/app/index.html` enables auto logout by default. The reminder appears after 60 seconds without input, and sign-out follows at 120 seconds. Browser `localStorage` stores the choice under `loopaware_dashboard_auto_logout`, so each new browser starts with the default.
   Open decision: Disable auto logout by default, or keep it enabled with a reminder after at least 30 minutes.
   Requirements: Apply the selected default. Store the operator's choice with the account through the API so that every browser uses it.
   Validation: Browser tests cover the default, a saved account preference in a second browser context, and the reminder timing.
-
 - [ ] [I073] (P1) {B190} Prefill and explain the new-site inputs.
   Evidence: The new-site Owner email field starts empty. Allowed origins rejects a bare domain such as `myblog.com` because the value must include a protocol. Traffic collection appears as a dropdown with one sentence of help, and the choice is permanent after creation.
   Requirements: Prefill Owner email with the signed-in account email. Accept a bare hostname and store it with `https://`. Present Individual visits and Daily counts only as an explicit choice that states the stored data and available metrics of each.
   Validation: Browser tests cover the prefilled email, bare-domain normalization, and the selected traffic profile after creation.
-
 - [x] [I072] (P1) {B189,F028} Merge traffic geography across location sources.
   Web, mobile, and scheduled reports group visits by verified country and subdivision. Maps use complete country totals and trusted coordinate points, with browser hints shown as context. The DB-IP credit follows the selected traffic even when the ranked rows exclude its estimates.
   HTTP checks covered shared IPs, changing networks, anonymous page views, historical IP data, aliases, partial edge evidence, and ranking before the row limit. The affected Go packages passed under the race detector. Chromium dashboard, surface, proxy, and resource checks passed, along with the mobile component, API, type, and staging checks. The independent review verified the fixes. Validation followed the requested focused scope.
@@ -4240,20 +4069,17 @@ Pull request delivery remains separate.
   Changed files include `ARCHITECTURE.md`, `Dockerfile`, `docs/api.md`, `docs/dashboard.md`, `internal/api/admin.go`, `internal/api/admin_helpers_test.go`, `internal/api/admin_test.go`, `internal/api/location_rollup.go`, `internal/api/site_stats.go`, `internal/api/site_stats_additional_test.go`, `internal/api/templates/traffic_report_email.txt`, `internal/api/traffic_geolocation_transport_test.go`, `internal/api/traffic_report_schedule.go`, `internal/api/traffic_report_schedule_test.go`, and `internal/api/traffic_unique_transport_test.go`.
   Other changes include `internal/ipgeo/LICENSE.unicode`, `internal/ipgeo/README.md`, `internal/ipgeo/generate_subdivisions.go`, `internal/ipgeo/subdivision_data.go`, `internal/ipgeo/subdivisions.go`, `internal/ipgeo/subdivisions_test.go`, `mobile/App.tsx`, `mobile/scripts/test-api-boundaries.mjs`, `mobile/scripts/test-app-flow.mjs`, `mobile/src/api.ts`, `mobile/src/location-map.ts`, `mobile/src/location-world.ts`, and `mobile/src/types.ts`.
   Test and web changes include `tests/fixtures/location-rollup.json`, `tests/scripts/generate-location-world-map.mjs`, `tests/specs/api-admin.spec.js`, `tests/specs/dashboard-surface-parity.spec.js`, `tests/specs/dashboard-traffic.spec.js`, `tests/specs/seo-public-pages.spec.js`, `web/app/index.html`, `web/resources/index.html`, `web/resources/visitor-location-signals/index.html`, and this tracker.
-
 - [x] [I071] (P2) Stream detailed traffic exports in bounded pages.
   The export resolved every visit location before sending any CSV records. A focused HTTP test reproduced the delay.
   The export reads up to 256 visits per page and starts sending rows while later lookups are pending. It releases SQLite before writing each page.
   Focused race tests passed for 600 visits, timestamp ties, concurrent inserts, and lookup failures before and during the response. The interval export checks passed.
   Changed files include `internal/api/admin.go`, `internal/api/middleware.go`, `internal/api/traffic_export_transport_test.go`, and this tracker.
-
 - [x] [I070] {F026} Use segmented date-range buttons in the web report preview.
   Show 1 day, 7 days, and 30 days as a single compact control. Check pointer and keyboard selection, the 30-day default, narrow layout, and preview updates through the browser.
   The existing dropdown failed the new browser expectation. All 12 report browser tests and the browser type check passed with the segmented control, including custom report selection, navigation, sort retention, and cancellation of an obsolete preview request.
   The first CI run found that a site traffic test matched both 7-day labels. Scoped the test to the site traffic control. All 10 surface parity checks and the browser type check passed.
   Final `make ci` passed, including all 501 browser and API integration cases.
   Changed files include `web/app/index.html`, `tests/specs/dashboard-report-trend.spec.js`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
-
 - [x] [I069] {F027} Unify the portfolio report sort controls.
   Select Visitors, Visits, or Sites directly. Selecting the active field again reverses the order.
   Use the web table headings and mobile summary cards. Show the active direction and retain it across date-range changes and report reentry.
@@ -4261,7 +4087,6 @@ Pull request delivery remains separate.
   The new expectations reproduced the old browser labels and missing mobile buttons. Twelve report browser tests, 120 mobile app-flow checks, and both type checks passed. The source and prepared mobile dependency audits reported zero vulnerabilities.
   Final `make ci` passed, including all 501 browser and API integration cases.
   Changed files include `web/app/index.html`, `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `tests/specs/dashboard-report-trend.spec.js`, `docs/dashboard.md`, and this tracker.
-
 - [x] [I068] Compact the mobile Statistics screen.
   Lead with All-sites traffic. Show Visitors, Visits, and Sites in one summary row when the cards and their counts fit at the current text size.
   Put each site name beside its right-aligned visit and unique visitor counts. Keep the heading and counts accessible at larger text sizes.
@@ -4272,7 +4097,6 @@ Pull request delivery remains separate.
   All 117 mobile app-flow checks and TypeScript checks passed. On a 375-point iPhone SE simulator running iOS 27.0, an automatic refresh from `1,624` to `100,000` stacked the summary without splitting the count. The site row stayed aligned.
   Final `make ci` passed after the review follow-up, including all 496 browser and API integration scenarios.
   Files: `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `docs/dashboard.md`, and this tracker.
-
 - [x] [I067] Simplify the mobile site picker.
   The horizontal strip shows the site name, origin, and role. Wider cards adapt to the system text size. The selected card stays highlighted, and the dashboard tabs take the place of the duplicate header. Each chevron appears only while the strip can scroll in that direction.
   The app-flow regressions reproduced the duplicate name and verified the measured scroll boundaries, filtering, selection restoration, and increased card width at larger text sizes. An iPhone SE simulator running iOS 27 verified swipes at both ends and in the middle, selection and filtering, and the restored selection in Dark mode with accessibility text sizing.
@@ -4283,44 +4107,36 @@ Pull request delivery remains separate.
   The review follow-up passed `make mobile-check`, including all 115 app-flow scenarios plus mobile API and type checks.
   Full `make ci` passed again after the review fixes with Java 21 and Gateway v9.1.0, including all 496 browser and API integration scenarios.
   Changed files include `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `docs/dashboard.md`, and `.mprlab/ISSUES.md`.
-
 - [x] [I065] Show recorded portfolio visits and unique visitors with graph hover values.
   Keep the Visits and Unique legend and numeric totals. Sum recorded detailed-site unique visitors, with daily-count sites contributing zero to portfolio totals, daily trends, and site rows. Show the exact date and counts when hovering over the plot.
   Update the canonical report API, repository-owned consumers, documentation, and public contract tests together. Keep individual daily-count collection semantics and authorization intact.
   Validation: Pre- and post-implementation architect reviews approved. Focused HTTP/email regressions, all 371 browser regressions, and mobile boundary/type checks plus 110 iOS/Android app-flow scenarios pass. Screenshot review found a narrow-screen tooltip wrapping issue; its new regression reproduced the defect before the width fix. All seven graph cases pass again and final screenshots confirm readable values. Final JavaScript checks and `make ci` pass, including all 496 browser and API integration scenarios.
   Files: `web/app/index.html`, `internal/api/aggregate_portfolio.go`, `internal/api/portfolio_traffic_report.go`, `internal/api/templates/portfolio_traffic_report_email.txt`, `internal/api/aggregate_reports_test.go`, `internal/api/portfolio_traffic_report_test.go`, `internal/api/portfolio_visible_transport_test.go`, `mobile/App.tsx`, `mobile/src/api.ts`, `mobile/src/types.ts`, `mobile/scripts/test-api-boundaries.mjs`, `mobile/scripts/test-app-flow.mjs`, `tests/specs/dashboard-report-trend.spec.js`, `tests/package.json`, `docs/api.md`, `docs/dashboard.md`, and `docs/integrations.md`.
-
 - [x] [I066] Open sites on the first Traffic tab.
   Order tabs as Traffic, Feedback, Subscriptions, Health, LA Sentry, and authorized Admin. Select Traffic when a site opens, while preserving explicit tab choices during background updates and a return from Reports to the same site.
   Validation: All three focused browser cases pass at desktop and phone widths, covering initial opening, site changes, background updates, and report return. All 371 browser regressions pass, including role visibility and existing feedback/widget flows. JavaScript checks and screenshot review pass. Final `make ci` passes, including all 496 browser and API integration scenarios.
   Files: `web/app/index.html`, `tests/specs/dashboard-navigation.spec.js`, `tests/specs/dashboard-allowed-origins.spec.js`, `tests/specs/dashboard-feedback.spec.js`, `tests/specs/dashboard-site-actions.spec.js`, `tests/specs/dashboard-snippets.spec.js`, `tests/specs/dashboard-surface-parity.spec.js`, `tests/package.json`, and `docs/dashboard.md`.
-
 - [x] [I063] Fill the desktop Sites panel between the header and footer.
   Keep equal header and footer margins, scroll the list inside the panel, and adapt to viewport and shell size changes. Preserve the stacked layout on narrow screens.
   Implemented a sticky desktop panel sized from the viewport and measured header/footer heights. Kept complete selected rows visible at fractional scroll boundaries after architect review.
   Validation: The browser regression failed before implementation. All 56 focused dashboard scenarios pass, including shell resizing, search, list scrolling, creation, deletion, and narrow screens. `make lint-js` and screenshot review pass. Final `make ci` passed with all 491 browser and API integration scenarios.
   Files: `web/app/index.html`, `tests/specs/dashboard-layout.spec.js`, `tests/package.json`, `docs/dashboard.md`.
-
 - [x] [I064] Show report request trends on a graph with labeled axes.
   Replace the daily-count and mixed-profile report bars with the shared chronological graph. Label dates in UTC and the recorded-request scale. Explain the daily-count unique-visitor state.
   The shared graph now plots every date, spaces sparse dates by elapsed UTC time, and shows markers with exact date/count descriptions. Daily-count and mixed reports plot requests; detailed reports retain visits and unique visitors. Daily-count table cells show `Not collected (daily counts)`.
   Validation: The missing-graph browser regression failed before implementation. All 56 focused dashboard scenarios pass, covering aggregate and mixed reports, zero counts, a single day, sparse dates, and existing detailed graphs. `make lint-js` and graph screenshot review pass. Final `make ci` passed with all 491 browser and API integration scenarios.
   Files: `web/app/index.html`, `tests/specs/dashboard-report-trend.spec.js`, `tests/specs/dashboard-traffic.spec.js`, `tests/package.json`, `docs/dashboard.md`.
-
 - [x] [I062] (P1) Exclude genuine internal clients from detailed traffic.
   Resolve the client address through the trusted proxy boundary once. Exclude private, loopback, link-local, unspecified, and multicast addresses when analytics.exclude_private_ips is true.
   Require the explicit setting, enable it in the production config, and allow intentional private traffic in the isolated integration config. Preserve pixel response, origin/input validation, and aggregate daily-count semantics.
   Preserve historical proxy-IP rows because their original public client identity was not retained.
   Validation: The collection regression reproduced internal-address inclusion before the fix. Focused HTTP coverage proves each excluded address class, disabled policy, uncached pixel responses, unresolved-address errors, and public report totals. Required, null, and nonboolean configuration cases pass, as do server-entrypoint tests for both policies. Independent architect review approved the result. Final `make ci` passed, including all 484 browser and API integration scenarios.
   Files: `internal/api/public.go`, `internal/api/visit_collector.go`, `internal/api/traffic_identity_transport_test.go`, public-handler constructor test callers, `internal/serverconfig/config.go`, `internal/serverconfig/traffic_identity_test.go`, `cmd/server/main.go`, `cmd/server/traffic_identity_test.go`, config-audit/server fixtures, `configs/config.loopaware.yml`, `tests/configs/config.loopaware.yml`, `Makefile`, and `docs/setup.md` / `docs/api.md` / `docs/integrations.md`.
-
 - [ ] [I061] (P1) Label time-zone location estimates at their supported precision.
   The tyemirov.net thirty-day export inspected on November 19 contains 105 page views and 60 unique visitor identifiers in the Los Angeles bucket.
   Every row uses source timezone, signal America/Los_Angeles, and locale en-US. Every edge geo field is empty.
   The city name comes from a fixed timezone anchor. Its score of 60 comes from locale and timezone country agreement.
   Use time-zone or regional wording for this source and reserve city-level claims for city-level evidence. Preserve the recorded counts and source details.
-
-
 - [x] [I060] Show recorded numeric visitor totals on mobile Statistics.
   Show the available unique visitor count across detailed sites in a mixed report.
   Label the metric Recorded unique and show zero for sites and reports with no traffic.
@@ -4331,8 +4147,6 @@ Pull request delivery remains separate.
   Chromium previews verified a mixed report at 320 pixels in dark mode and zero traffic at 393 pixels in light mode.
   Changed files include `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `docs/dashboard.md`, and this tracker.
   The regression reproduced the warning before the change. Final `make ci` passed with 110 mobile flow checks and 484 browser and API integration tests.
-
-
 - [x] [I059] Replace mobile location tags with a ranked table.
   Keep the compact map and show aligned unique visitor and page view counts.
   Select a row or bubble to show the location source and confidence inline. Keep non-mappable counts below the ranked locations.
@@ -4341,9 +4155,7 @@ Pull request delivery remains separate.
   The mobile flow checks cover ordering, unmapped counts, selection, overlapping bubble targets, rotation, and map image errors. The browser suite checks that one escaped Unicode selection label renders at phone width. A Chromium component preview verified the layout in dark mode at 320 pixels and light mode at 393 pixels.
   Final `make ci` passed with 99 mobile flow checks and 484 browser and API integration tests.
   Changed files include `mobile/App.tsx`, `mobile/src/location-map.ts`, `mobile/scripts/test-app-flow.mjs`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
-
-
-- [x] [I058] (P1) Reorganize the README and preserve the reference material
+- [x] [I058] (P1) Reorganize the README and preserve the reference material.
   Goal:
   Give readers a concise product overview and a complete first-feedback procedure.
 
@@ -4372,8 +4184,7 @@ Pull request delivery remains separate.
   `README.md`, `PRD.md`, `ARCHITECTURE.md`, `clients/react-native/README.md`, and this tracker.
   New guides: `docs/setup.md`, `docs/api.md`, `docs/dashboard.md`, and `docs/integrations.md`.
   Also added: `docs/development.md` and `docs/deployment.md`.
-
-- [x] [I057] (P1) Reduce Google Play status polling
+- [x] [I057] (P1) Reduce Google Play status polling.
   Goal:
   Reduce release-state requests during Google Play publication.
 
@@ -4400,9 +4211,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `.mprlab/deploy/resources.yml` and this tracker.
-
-
-- [x] [I056] (P1) Omit CI from the deployment lifecycle
+- [x] [I056] (P1) Omit CI from the deployment lifecycle.
   Goal:
   Obey the operator instruction to run `make deploy` without `make ci`.
 
@@ -4421,9 +4230,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `.mprlab/deploy/resources.yml` and this tracker.
-
-
-- [x] [I055] (P1) Budget the complete Gateway deployment pipeline
+- [x] [I055] (P1) Budget the complete Gateway deployment pipeline.
   Goal:
   Give the v9 full deployment pipeline enough time for its declared phases.
 
@@ -4460,8 +4267,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `.mprlab/deploy/resources.yml`, the deployment policy tests, `README.md`, and this tracker.
-
-- [x] [I054] (P1) Use the web world map on mobile
+- [x] [I054] (P1) Use the web world map on mobile.
   Goal:
   Use the same world geography and projection on both LoopAware surfaces.
   Requirements:
@@ -4501,9 +4307,7 @@ Pull request delivery remains separate.
   Changed files: `mobile/App.tsx`, `mobile/src/api.ts`, `mobile/src/location-map.ts`, `mobile/src/location-world.ts`,
   `mobile/scripts/test-app-flow.mjs`, `mobile/scripts/test-api-boundaries.mjs`, `web/app/index.html`,
   `tests/scripts/generate-location-world-map.mjs`, `tests/specs/dashboard-surface-parity.spec.js`, and `README.md`.
-
-
-- [x] [I053] (P1) Move the mobile Trend card and show a line graph
+- [x] [I053] (P1) Move the mobile Trend card and show a line graph.
   Goal:
   Show changes in traffic over time near the bottom of the Traffic tab.
 
@@ -4544,8 +4348,7 @@ Pull request delivery remains separate.
 
   Changed files:
   `mobile/App.tsx`, `mobile/src/api.ts`, `mobile/scripts/test-app-flow.mjs`, `README.md`, and this tracker.
-
-- [x] [I052] (P1) Show collected favicons in mobile site cards
+- [x] [I052] (P1) Show collected favicons in mobile site cards.
   Goal:
   Identify each site with its collected favicon beside the site name.
 
@@ -4597,9 +4400,7 @@ Pull request delivery remains separate.
   and their generated copies in `mobile/prepared/`.
   Native dependency inputs include `mobile/prepared/ios/Podfile.lock`,
   `mobile/prepared/ios/LoopAware.xcodeproj/project.pbxproj`, and `mobile/prepared/native-preparation.json`.
-
-- [x] [I051] (P1) Keep the mobile site filter in the Sites row
-
+- [x] [I051] (P1) Keep the mobile site filter in the Sites row.
   Goal:
   Use the space between `SITES` and the search icon for the open site filter.
 
@@ -4631,8 +4432,7 @@ Pull request delivery remains separate.
   `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `README.md`, and this tracker.
 
   Resolution: The site filter stays in the Sites row and preserves the site-card position.
-
-- [x] [I050] (P1) {B147} Remove Recent visits from the mobile app
+- [x] [I050] (P1) {B147} Remove Recent visits from the mobile app.
   Goal:
   Simplify the mobile traffic view through removal of the `Recent visits` section.
 
@@ -4678,8 +4478,7 @@ Pull request delivery remains separate.
   Complete local `make ci` passed with Gateway v7.0.9.
   [Automatic CI run 40803445048](https://github.com/tyemirov/loopaware/actions/runs/40803445048) passed for revision `ff80177`.
   All six matrix jobs and the aggregate `test` gate passed.
-
-- [x] [I048] (P1) Update the approved managed governance files
+- [x] [I048] (P1) Update the approved managed governance files.
   Goal: Satisfy the reviewed production preflight prerequisite.
   Requirements: Use the frozen Governor inputs. Preserve local rules, issue history, and private inputs.
   Validation: All twelve managed differences matched the approved preflight record. The frozen Governor check passed.
@@ -4687,8 +4486,7 @@ Pull request delivery remains separate.
   The document check found no new findings outside preserved text and the exact deployed issue format.
   Resolution: Updated the managed guides and policy. Preserved application records and private inputs.
   Changed files: `.gitignore`, `AGENTS.md`, the ten managed guide documents, and this issue tracker.
-
-- [x] [I047] (P1) {B135,B136,B137} Use the explicit shared theme control contract
+- [x] [I047] (P1) {B135,B136,B137} Use the explicit shared theme control contract.
   Goal: Complete the repository part of shared I010.
   Requirements: The switch defines light and dark choices. The shared manager owns cross-page theme storage.
   Deliverables: Replace obsolete selectors and declare `loopaware_public_theme` as the application storage key.
@@ -4696,7 +4494,6 @@ Pull request delivery remains separate.
   The real resource page rejects alias access and uses one canonical write for each selection.
   Resolution: Removed the obsolete storage bridges and all resource script references. The manager owns the canonical key.
   Canonical mobile preparation refreshed the changed Makefile receipt. Final `CI=1 make ci` passed, including all 474 browser and API scenarios.
-
 - [x] [I046] (P1) Stop Dependabot pull requests.
   Goal: Stop Dependabot version updates and automated security fixes.
   Requirements:
@@ -4714,7 +4511,6 @@ Pull request delivery remains separate.
   Resolution: The config stops version-update pull requests after merge to `master`.
   The repository audit requires disabled automated security fixes.
   Changed files: `.github/dependabot.yml`, `scripts/audit-github-repository.sh`, and `.mprlab/ISSUES.md`.
-
 - [x] [I045] (P1) Document and verify the canonical npm publication input.
   Goal: Prevent confusion about the stored npm credential and its loading path.
   Requirements:
@@ -4738,7 +4534,6 @@ Pull request delivery remains separate.
   Public CLI and Ansible regressions passed with controlled providers. The corrected runtime is not installed, and live publication remains incomplete.
   Changed Files: `README.md`, `clients/README.md`, `clients/react-native/README.md`, and `docs/npm-publication.md`.
   `configs/.env.loopaware.example`, `configs/.env.loopaware.computercat.example`, and `.mprlab/ISSUES.md` also changed.
-
 - [x] [I044] (P1) Reduce CI execution time.
   Goal:
   Complete independent CI checks concurrently without reduced test coverage.
@@ -4767,7 +4562,6 @@ Pull request delivery remains separate.
   `.github/workflows/ci.yml`, `Makefile`, `scripts/audit-github-workflow.py`, and `.mprlab/ISSUES.md`.
   `tests/scripts/run-integration.sh`, `tests/scripts/test-integration-runner.sh`, `tests/mobile/store-bundles.mjs`, and `tests/mobile/android-config.mjs`.
   `mobile/prepared/source-preparation.json`, `mobile/prepared/native-preparation.json`, and `mobile/prepared/ios/LoopAware.xcodeproj/project.pbxproj`.
-
 - [x] [I043] (P1) Use the shared native iOS release flow.
   Goal:
   Build and sign the iOS release locally, then publish the sealed IPA through Gateway.
@@ -4792,7 +4586,6 @@ Pull request delivery remains separate.
   - Final `make ci` passed, including all 472 browser and API tests.
   Resolution:
   The native adapter and prepared source now use App Store Connect export. Cloud source and instructions were removed.
-
 - [x] [I042] (P1) Prepare the current shared UI migration.
   Goal:
   Use the current shared authentication config, footer menu, and protected request transport in the browser application.
@@ -4822,8 +4615,7 @@ Pull request delivery remains separate.
   - Used `LOOPAWARE_TEST_SUITE=test:shared-ui make test-integration` for the focused suite.
   - Retained candidate digests and seven public HTTP observations in the migration document.
   - Preserved the unrelated Apple guide change.
-
-- [x] [I041] (P1) {B105,B106} Use the shared Xcode Cloud release flow
+- [x] [I041] (P1) {B105,B106} Use the shared Xcode Cloud release flow.
   Goal:
   Build Apple release artifacts through the single MPR Lab Xcode Cloud flow.
 
@@ -4866,7 +4658,6 @@ Pull request delivery remains separate.
   The generated privacy reasons match the installed Expo FileSystem manifest.
   Final `make ci` passed, including 472 browser and API scenarios, native bundles, and prepared source verification.
   Hosted Apple compilation and signing remain separate acceptance steps.
-
 - [x] [I040] (P1) {P002} Make LoopAware mobile releases portable.
   Goal:
   Build the same signed store artifacts from a repository copy and its ignored private inputs.
@@ -4910,8 +4701,6 @@ Pull request delivery remains separate.
   `.mprlab/deploy/resources.yml`, `clients/react-native/package*.json`,
   `mobile/app.config.js`, `mobile/metro.config.js`, `mobile/package*.json`,
   `mobile/plugins/withStoreBuild.cjs`, `mobile/scripts/`, `mobile/prepared/`, and `tests/mobile/`.
-
-
 - [x] [I039] (P1) Standardize HTTP health at `/healthz`.
   Goal:
   Make `/healthz` the canonical health endpoint for the LoopAware API and
@@ -4956,8 +4745,6 @@ Pull request delivery remains separate.
   Full `make ci` passed, including the security audit and 457 integration scenarios.
   Updated both vulnerable XML dependency resolutions within their declared ranges.
   The approved Pages cache exception removes the remaining contract blocker.
-
-
 - [x] [I038] (P0) Use the permanent versionless selected application manifest.
   Goal:
   Use one selected application manifest contract without a schema number.
@@ -4980,7 +4767,6 @@ Pull request delivery remains separate.
   - Gateway commit `753c72737cf44bdd526afca71570fc900d7e4ba9`
     planned app commit `1276dd63082b806627df4c637ef7ac54ed27f657` from
     disposable normal clones with 255 ok, 4 changed, and 0 failed tasks.
-
 - [x] [I037] (P1) Define the issue tracker scope.
   Goal:
   `AGENTS.md` and `.mprlab/POLICY.md` define `.mprlab/ISSUES.md` as the tracker
@@ -5003,7 +4789,6 @@ Pull request delivery remains separate.
   - `git diff --check` passed.
   - The Governor check identified the explicit repository policy difference
     from its generic policy template.
-
 - [x] [I036] (P1) Remove CodeQL from repository validation.
   Goal:
   Stop hosted CodeQL analysis so repository work is governed by the tracked
@@ -5028,8 +4813,7 @@ Pull request delivery remains separate.
     audit reject re-enabled setup, and removed current CodeQL documentation and
     analyzer directives. Verified the live repository contract with
     `make github-security-audit`, shell syntax validation, and diff checks.
-
-- [!] [I035] (P1) Adopt the schema-v3 sibling-gateway lifecycle.
+- [x] [I035] (P1) Adopt the schema-v3 sibling-gateway lifecycle.
   Goal:
   Make `.mprlab/deploy/resources.yml` the only production lifecycle declaration for LoopAware.
 
@@ -5061,6 +4845,7 @@ Pull request delivery remains separate.
   Changed Files:
   `.dockerignore`, `.github/workflows/ci.yml`, `.gitignore`, `.mprlab/ISSUES.md`, `.mprlab/deploy/resources.yml`, `.mprlab/deploy/ansible/**`, `.mprlab/deploy/docker-compose.yml`, `CHANGELOG.md`, `Makefile`, `README.md`, `clients/react-native/package.json`, `clients/react-native/package-lock.json`, `cmd/configaudit/main.go`, `configs/.env.loopaware.example`, `configs/.env.loopaware.computercat.example`, `mobile/eas.json`, `mobile/package.json`, `mobile/package-lock.json`, `mobile/scripts/validate-mobile-config.mjs`, removed mobile production build/publish scripts, and removed app-owned lifecycle scripts under `scripts/` and `scripts/release/`.
 
+  Resolution: B081 removed the Expo account and project setup that blocked delivery. B087 and B193 replaced the historical manifest. The current versionless manifest passes make validate with FWD v9.3.69.
 - [x] [I034] (P1) Declare LoopAware's TAuth tenant requirements in the app-owned deployment manifest.
   ### Summary
   Keep stable tenant identity, hosted origin, native redirect metadata, cookie names, and provider references in .mprlab/deploy/resources.yml; credential values, shared TTLs, and server policy remain gateway-owned.
@@ -5425,7 +5210,6 @@ Pull request delivery remains separate.
   Standardized public SEO URLs on trailing-slash canonical forms for `/`, `/pricing/`, `/resources/`, and all resource detail pages, removed `/login` from `sitemap.xml`, and kept `/login` root-canonical for authentication flows. Replaced the root redirect/noindex page with the public landing page, added first-screen and CTA links to `/resources/`, and updated all affected public footer/resource links to root-relative canonical URLs. Added visible checklist and FAQ depth to every resource detail page, added hub guidance to `/resources/`, and extended resource JSON-LD with `datePublished`, `dateModified`, `author`, `publisher`, `BreadcrumbList`, and visible-content `FAQPage` schema. Updated README, PRD, and architecture docs to reference the canonical resource hub. Validation passed with JSON-LD parse checks, `git diff --check`, focused static SEO Playwright coverage, and final `make ci` with 454 Playwright/API integration specs.
   ### Changed Files
   `PLAN.md`, `.mprlab/ISSUES.md`, `ARCHITECTURE.md`, `PRD.md`, `README.md`, `tests/specs/seo-public-pages.spec.js`, public HTML pages under `web/`, all resource detail pages under `web/resources/`, `web/resources/index.html`, `web/resources/styles.css`, `web/robots.txt`, `web/sitemap.xml`.
-
 - [x] [I033] (P1) Embed traffic pixel script in LoopAware core pages.
   ### Summary
   The LoopAware website does not load the traffic pixel (`pixel.js`), resulting in 0 tracked visits on its own dashboard.
@@ -5436,6 +5220,12 @@ Pull request delivery remains separate.
   Manually embedded the canonical traffic pixel script tag on all core HTML pages of the static frontend. Fixed pre-existing TypeScript index signature typing errors in the mobile scripts (`publish-android-play.mjs` and `submit-ios.mjs`). Verified all checks pass cleanly with `make lint` and the unit test suite.
   ### Changed Files
   `web/index.html`, `web/login/index.html`, `web/pricing/index.html`, `web/privacy/index.html`, `web/terms/index.html`, `web/app/index.html`, `mobile/scripts/publish-android-play.mjs`, `mobile/scripts/submit-ios.mjs`.
+- [x] [I416] Restore issue tracking across active and archived records.
+  Preserve every historical entry and dependency, assign unique identifiers, explain I035, and validate both documents with the current execution contract.
+
+  Resolution: The current CLI validates 338 active and 104 archived issues. A comparison with the previous tracker accounted for all 438 records. I035 closed after B081 removed its Expo dependency. All 68 dependency references resolve without a cycle. The site identifier issue is B196. B088 still refers to B087.
+  Changed files: the active tracker, its renamed archive, the format specification and .mprlab/runtime.yml.
+
 
 ## Maintenance
 
@@ -5482,11 +5272,7 @@ Pull request delivery remains separate.
   `Dockerfile`, `Makefile`, `README.md`, `go.mod`, `go.sum`, and `.mprlab/ISSUES.md`.
   `scripts/audit-container-bases.sh`, both test package files, and both mobile package files.
   `mobile/scripts/validate-mobile-config.mjs` and the generated dependency, project, and digest files under `mobile/prepared/`.
-
-
-### Recurring
-
-- [ ] [M400R] (P2) Backlog hygiene and archive
+- [ ] [M400R] (P2) Backlog hygiene and archive.
   Goal:
   Keep the issue tracker reliable, readable, and focused on active work while preserving resolved history in the appropriate archive.
 
@@ -5507,8 +5293,7 @@ Pull request delivery remains separate.
   - Re-read `ISSUES.md` after edits and confirm every issue is under the right section with a unique section-aware ID.
   - Confirm recurring entries remain open and keep the `R` suffix.
   - Confirm no active, blocked, recurring, or planning work was archived.
-
-- [ ] [M401R] (P2) Polish open issues
+- [ ] [M401R] (P2) Polish open issues.
   Goal:
   Keep unresolved work executable by making each open issue concrete, ordered, and testable.
 
@@ -5528,8 +5313,7 @@ Pull request delivery remains separate.
   - Sample the open entries after the pass and confirm each has clear next actions and validation expectations.
   - Confirm no recurring runbook was marked complete.
   - Confirm duplicates were merged or explicitly cross-referenced.
-
-- [ ] [M402R] (P2) Architecture and policy review
+- [ ] [M402R] (P2) Architecture and policy review.
   Goal:
   Catch architecture, policy, and workflow drift before it becomes hidden maintenance debt.
 
@@ -5549,8 +5333,7 @@ Pull request delivery remains separate.
   - Confirm every finding is represented as an issue with owner-readable context and validation criteria.
   - Confirm no implementation changes were mixed into the review runbook unless separately requested.
   - Confirm all recurring runbooks remain open.
-
-- [ ] [M403R] (P1) Dependency and security audit
+- [ ] [M403R] (P1) Dependency and security audit.
   Goal:
   Keep third-party dependencies, runtime versions, and security-sensitive configuration within the current supported contract.
 
@@ -5572,8 +5355,7 @@ Pull request delivery remains separate.
   - Confirm no secrets or private payloads were written into the tracker.
 
   Last run: 2026-08-03. Baseline and final `make ci` runs passed; the final gate included vulnerability scans, policy audits, race coverage, and all 452 browser/API scenarios. Source review, live-safe exploit reproduction, exact-version extended CodeQL analysis, released-image inspection, and authenticated GitHub control queries produced BugFixes B069-B078. B069-B077 are resolved. B078's local fixes and evidence dispositions are complete, while 11 live alerts against the unchanged remote `master` commit remain open until the corrected source is pushed and default setup reruns. Dependabot and secret scanning report zero open alerts. No secret values were written into the tracker, and no release, publication, or production deployment was run.
-
-- [ ] [M404R] (P1) CI, release, and artifact health
+- [ ] [M404R] (P1) CI, release, and artifact health.
   Goal:
   Keep the repository's validation, release, publication, and generated artifact surfaces trustworthy.
 
@@ -5593,8 +5375,7 @@ Pull request delivery remains separate.
   - Use repository-native `make` targets or documented release helpers for checks.
   - Confirm release and deployment ownership boundaries remain separate.
   - Confirm public or published artifacts match the intended source revision when that surface is inspected.
-
-- [ ] [M405R] (P1) Code contract and static hygiene
+- [ ] [M405R] (P1) Code contract and static hygiene.
   Goal:
   Keep source contracts explicit, current, and statically guarded against policy drift.
 
@@ -5614,8 +5395,7 @@ Pull request delivery remains separate.
   - Rerun the relevant static checks, contract tests, or repository searches used to identify drift.
   - Confirm every finding has a narrow follow-up issue and does not duplicate existing backlog work.
   - Confirm no implementation changes were mixed into the audit unless separately requested.
-
-- [ ] [M406R] (P1) Production drift and health
+- [ ] [M406R] (P1) Production drift and health.
   Goal:
   Detect when production, public, or scheduled runtime state has drifted from the intended repository contract.
 
@@ -5635,8 +5415,7 @@ Pull request delivery remains separate.
   - Verify inspected production or public surfaces directly where access is available.
   - Confirm any deploy-required finding is filed with the exact publish/deploy boundary and owner.
   - Confirm no production state was changed by the audit unless explicitly requested.
-
-- [ ] [M407R] (P2) Documentation and runbook hygiene
+- [ ] [M407R] (P2) Documentation and runbook hygiene.
   Goal:
   Keep durable documentation and runbooks aligned with the current behavior users and operators actually rely on.
 
@@ -5656,20 +5435,19 @@ Pull request delivery remains separate.
   - Check links, command names, paths, and public contract descriptions touched by the pass.
   - Confirm docs describe the current canonical path only.
   - Confirm issue archive and active tracker references remain consistent.
-
-- [ ] [M001] (P0) Audit and harden SQL queries for security, correctness, and performance.
+- [ ] [M001R] (P0) Audit and harden SQL queries for security, correctness, and performance.
   ### Summary
   Review all database access paths in the Go backend and confirm SQL behavior is current, secure, and performant. This includes ORM-generated SQL (GORM) and any raw SQL paths used by repository/data-access layers.
-  
+
   ### Analysis
   The backend stack (Go + PostgreSQL-oriented tooling) can accumulate query risk in three areas: security (unsafe interpolation), correctness drift (queries no longer matching current schema/usage), and latency (missing/ineffective indexes, N+1 patterns, over-fetching).
-  
+
   This issue should produce a code-aware SQL audit that:
   - Enumerates all query entry points (repository methods, adapters, migrations, and any raw SQL strings).
   - Verifies parameterization and input handling at DB boundaries (no string-concatenated SQL from user input).
   - Validates query shape against current schema and access patterns.
   - Identifies expensive queries using execution plans and proposes targeted optimizations.
-  
+
   ### Deliverables
   - Query inventory document in issue notes with:
     - Query location (file/function).
@@ -5700,6 +5478,7 @@ Pull request delivery remains separate.
   - Optimized: added composite indexes for the hot site/time/path/visitor/device/timezone visit aggregations, site-created feedback/subscriber lists, and LA Sentry issue/occurrence list paths.
   - Remaining before closing M001: decide pagination or rollup strategy for unbounded message/subscriber/Sentry issue lists and all-row attribution/device scans, then capture before/after `EXPLAIN` evidence for each additional query rewrite.
 
+
 ## Features
 
 - [x] [F036] (P1) Open a top page in the browser from the Traffic tab.
@@ -5708,40 +5487,32 @@ Pull request delivery remains separate.
   Validation: Go HTTP tests cover trailing slashes, encoded slashes, secondary origins, cut addresses, intervals, and addresses at other hosts. Mobile app-flow and web surface-parity tests cover the opened addresses and plain text pages. Mobile tests cover recovery from a browser failure.
   Resolution: The visit statistics API returns a `url` with each top page, and web and mobile link to it. The Go API and model tests, the app-flow tests, the mobile TypeScript check, and the surface-parity and dashboard browser suites passed.
   Changed files include `internal/api/page_address.go`, `internal/api/admin.go`, `internal/model/visit.go`, `docs/api.md`, `mobile/App.tsx`, `mobile/src/types.ts`, `mobile/scripts/test-app-flow.mjs`, `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, `docs/dashboard.md`, and this tracker.
-
 - [ ] [F035] (P1) {I023} Open each site on an Overview of its key metrics.
   Goal: Show the state of a site in its first screen.
   Requirements: Add an Overview as the default site view. Show visitors, new feedback, subscribers, uptime, and open LA Sentry issues, each with its change from the previous period of the selected traffic interval. Link each metric to its tab.
   Validation: Browser tests at desktop and 390-pixel widths confirm the metrics, their period changes, and the first-screen placement.
-
 - [ ] [F034] (P2) {F030} Offer a sample workspace before the first install.
   Requirements: Let a new operator open read-only sample data in the dashboard views without creating a site. Label the sample data in every view, and keep it out of reports and exports.
   Validation: Browser tests confirm that sample data stays read-only and separate from account sites.
-
 - [ ] [F033] (P2) {F029,F031,F035} Add a cross-site home overview of items that need attention.
   Requirements: Add a Home view with one card per site and a list of items that need attention: new feedback, open LA Sentry issues, failed health checks, unconfirmed subscribers, and collectors without recent events. Link each item to its site view. Apply the site access rules of `GET /api/sites`.
   Validation: Browser tests cover each item type and the access scope.
-
 - [ ] [F032] (P2) {F031} Add a cross-site feedback inbox.
   Requirements: Add an Inbox view that lists feedback from all sites that the account can view. Filter by site, status, sentiment, and time, and show the new-message count in the header. Apply the site access rules of `GET /api/sites`.
   Validation: API and browser tests cover the access scope, filters, and live updates.
-
 - [ ] [F031] (P1) Track feedback status and reply from the dashboard.
   Goal: Let a team see which feedback it has handled.
   Requirements: Store a New, Read, or Resolved state for each feedback message. Show the new-message count on the site and its Feedback tab. Add a Reply action that opens a prefilled email to an email contact. Filter by status, sentiment, and source page. Update other open dashboards through the feedback event stream.
   Validation: API tests cover state changes and authorization. Browser tests cover filters, live state updates, and the Reply link.
-
 - [ ] [F030] (P1) {B190,I073,F029} Guide new sites through setup to a verified first event.
   Goal: Take a new operator from sign-in to the first recorded event.
   Requirements: Replace the empty dashboard of an account without sites with a four-step setup flow: name and address, collectors and traffic profile, install snippets, and live verification through the F029 install status. Let an operator leave and resume setup from the site.
   Validation: Browser tests cover the first sign-in, each step, resumed setup, and verification after a test event.
-
 - [ ] [F029] (P1) Report install status and blocked origins for each collector.
   Goal: Confirm in the dashboard that each installed collector sends data from an allowed origin.
   Evidence: `PRD.md` names misconfigured allowed origins as the first risk. The dashboard shows no install status and no rejected requests.
   Requirements: For the feedback widget, subscribe form, traffic pixel or daily counter, and LA Sentry client, show Waiting for the first event or the time and origin of the last accepted event. Record recent requests rejected for a disallowed origin, and show each origin with an action that adds it to the allowed origins.
   Validation: API and browser tests cover the waiting state, an accepted event, and a rejected origin that the operator then allows.
-
 - [x] [F028] (P1) {B170,B178} Resolve visitor countries and regions from local IP data.
   Report country and first-level region for eligible public IPs in detailed traffic, including stored visits.
   Use a local, versioned database and show IP estimates with their source. Store optional context-only browser timezone on incoming visits.
@@ -5750,7 +5521,6 @@ Pull request delivery remains separate.
   The historical and context-only HTTP regressions, scheduled email, configuration and container audits, ten browser parity cases, and 122 mobile app-flow cases passed. An isolated container started with the shipped snapshot. Independent review passed.
   Final `make ci` passed with the repository-pinned Gateway v9.1.0, including the Go race suite and all 501 browser and API cases.
   Changed files include the lookup and snapshot tools, visit collector and reports, API and dashboard clients, runtime config and Dockerfile, traffic documentation, and tests.
-
 - [x] [F027] {B182,F026} Sort the site rows in portfolio traffic reports.
   Sort by visits, unique visitors, or site name in either direction. Default to visits with the highest count first.
   Use the existing web column headings and one compact mobile Sort menu.
@@ -5759,7 +5529,6 @@ Pull request delivery remains separate.
   The browser and mobile tests reproduced the missing controls. All ten report browser cases and 120 iOS and Android app-flow cases passed, including keyboard sorting, menu checkmarks, focus restoration, and date-range changes. Browser and mobile type checks passed.
   Final `make ci` passed with all 499 browser and API integration cases.
   Changed files include `web/app/index.html`, `mobile/App.tsx`, `mobile/src/modal-menu.ts` (renamed from `mobile/src/account-menu.ts`), `mobile/scripts/test-app-flow.mjs`, `tests/specs/dashboard-report-trend.spec.js`, `docs/dashboard.md`, and this tracker.
-
 - [x] [F026] {B181,I021,I065,F023,F024} Select a date range for portfolio traffic reports.
   Offer 30 days, 7 days, and 1 day on web Reports and mobile Statistics. Default to 30 days.
   Apply the selected range to the preview totals, trend, and site rows through the existing portfolio endpoint.
@@ -5768,8 +5537,7 @@ Pull request delivery remains separate.
   The final focused checks passed nine report browser cases, 118 mobile app-flow cases, mobile API boundary checks, and browser and mobile type checks.
   Final `make ci` passed with 498 browser and API cases. The browser cases confirm narrow layout, custom report scope, and cancellation of an obsolete preview request.
   Changed files: `web/app/index.html`, `mobile/App.tsx`, `mobile/src/api.ts`, `mobile/src/types.ts`, `mobile/scripts/test-app-flow.mjs`, `mobile/scripts/test-api-boundaries.mjs`, `tests/specs/dashboard-report-trend.spec.js`, `docs/dashboard.md`, and this tracker.
-
-- [x] [F024] (P1) Open web reports from the account header
+- [x] [F024] (P1) Open web reports from the account header.
   Goal:
   Give web and mobile the same statistics icon position.
   Requirements:
@@ -5783,8 +5551,7 @@ Pull request delivery remains separate.
   Final `make ci` passed with the repository-pinned Gateway `v8.0.1` selected through the environment.
   Changed files: `web/app/index.html`, `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`,
   `tests/specs/dashboard-surface-parity.spec.js`, `tests/package.json`, `Makefile`, and `README.md`.
-
-- [x] [F025] (P1) Add the web seven-day traffic selector
+- [x] [F025] (P1) Add the web seven-day traffic selector.
   Goal:
   Give web and mobile the same traffic interval choices.
   Requirements:
@@ -5798,10 +5565,7 @@ Pull request delivery remains separate.
   The tests cover six detailed requests, aggregate requests, CSV export, site changes, and reports navigation.
   Final `make ci` passed with the repository-pinned Gateway `v8.0.1` selected through the environment.
   Changed files: `web/app/index.html`, `tests/specs/dashboard-surface-parity.spec.js`, and `README.md`.
-
-
-- [x] [F023] (P1) Open mobile statistics from the account header
-
+- [x] [F023] (P1) Open mobile statistics from the account header.
   Goal:
   Give the operator one report screen for all sites that the account can view.
 
@@ -5850,9 +5614,7 @@ Pull request delivery remains separate.
   `Makefile`, `README.md`, `.mprlab/TERMINOLOGY.md`, `mobile/App.tsx`, `mobile/src/api.ts`, and `mobile/src/types.ts`.
   `mobile/scripts/test-app-flow.mjs`, `mobile/scripts/test-api-boundaries.mjs`, and this tracker.
   `internal/api/admin.go`, `internal/api/site_access.go`, `internal/api/portfolio_traffic_report.go`, and `internal/api/portfolio_visible_transport_test.go`.
-
-- [x] [F022] (P1) Use unique visitors as the primary mobile traffic metric
-
+- [x] [F022] (P1) Use unique visitors as the primary mobile traffic metric.
   Goal:
   Make mobile traffic values, bars, and ranking use the same unique visitor metric.
 
@@ -5919,9 +5681,7 @@ Pull request delivery remains separate.
   - Mobile source: `mobile/App.tsx`, `mobile/src/api.ts`, and `mobile/src/types.ts`.
   - Mobile tests: `mobile/scripts/test-app-flow.mjs` and `mobile/scripts/test-api-boundaries.mjs`.
   - Generated inputs: matching copies in `mobile/prepared/` and `mobile/prepared/ios/LoopAware.xcodeproj/project.pbxproj`.
-
-- [x] [F021] (P1) Open detail tabs from mobile overview cards
-
+- [x] [F021] (P1) Open detail tabs from mobile overview cards.
   Goal:
   Open the corresponding detail tab when the operator selects an overview card.
 
@@ -5957,8 +5717,7 @@ Pull request delivery remains separate.
   `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, `README.md`, and this tracker.
 
   Resolution: The five overview cards open their corresponding detail tabs.
-
-- [x] [F020] (P1) Add a search icon to the mobile site selector
+- [x] [F020] (P1) Add a search icon to the mobile site selector.
   Goal:
   Help the operator find a site through a filter above the site cards.
 
@@ -6014,8 +5773,7 @@ Pull request delivery remains separate.
   Changed files:
   `mobile/App.tsx`, `mobile/scripts/test-app-flow.mjs`, and generated files under `mobile/prepared/`.
   Documentation: `README.md`, `.mprlab/TERMINOLOGY.md`, and this tracker.
-
-- [x] [F018] (P1) Add mobile account settings through an avatar menu
+- [x] [F018] (P1) Add mobile account settings through an avatar menu.
   Goal:
   Give the operator one place for account details, roles, theme selection, and sign-out.
 
@@ -6070,8 +5828,7 @@ Pull request delivery remains separate.
   Changed files:
   `mobile/App.tsx`, `mobile/src/theme.ts`, `mobile/src/account-menu.ts`, `mobile/app.config.js`, and `mobile/scripts/test-app-flow.mjs`.
   Also changed: `Makefile`, `README.md`, this tracker, and generated files under `mobile/prepared/`.
-
-- [x] [F019] (P1) Add a seven-day mobile traffic selector
+- [x] [F019] (P1) Add a seven-day mobile traffic selector.
   Goal:
   Let the operator select seven days of traffic from the mobile dashboard.
 
@@ -6118,7 +5875,6 @@ Pull request delivery remains separate.
   `internal/api/admin.go`, `internal/api/admin_helpers_test.go`, and `internal/api/traffic_interval_transport_test.go`.
   Also changed: `mobile/App.tsx`, `mobile/src/types.ts`, `mobile/scripts/test-app-flow.mjs`, and generated files under `mobile/prepared/`.
   Documentation and commands: `README.md`, `Makefile`, and this tracker.
-
 - [ ] [F017] (P1) {P003} Add read-only MCP access through the shared utils package.
   Goal:
   Expose authorized LoopAware reads through released `utils/mcpauth` and the official MCP SDK.
@@ -6140,7 +5896,6 @@ Pull request delivery remains separate.
   - Run final `make ci` and independent architecture review.
   Status:
   P003 records the detailed plan. Source implementation has not started.
-
 - [x] [F016] (P1) {P001} Add restricted aggregate analytics for selected sites.
   Goal:
   Supply automatic daily usage counts without persistent visitor records.
@@ -6171,7 +5926,6 @@ Pull request delivery remains separate.
   - Final `make ci` passed on September 8, 2026, including dependency audits and race tests.
   - Gateway B539 passed its real Caddy proxy log test. Its final CI and production activation remain separate gates.
   - Production site creation, deployment, and Allergy Wheel store acceptance remain pending.
-
 - [x] [F015] (P1) Publish the LoopAware refund policy.
   Goal:
   LoopAware offers an unconditional full refund for each LoopAware charge when
@@ -6191,7 +5945,6 @@ Pull request delivery remains separate.
   - `make test-integration` passed with 457 integration scenarios.
   - `make test-integration-browser-security` passed with 100 browser-security scenarios.
   - `make ci` passed with 457 integration scenarios.
-
 - [x] [F001] (P0) Add a developer LA Sentry client type and protected monitoring surface.
   ### Summary
   Extend LoopAware with a Sentry-inspired developer monitoring surface owned by LoopAware. Treat `LA Sentry` as a first-class client type for developers, distinct from the existing feedback widget, subscribe form, and traffic pixel clients. This is not a generic public event endpoint and should not add Sentry as a commercial dependency.
@@ -6440,24 +6193,26 @@ Pull request delivery remains separate.
   Current contract note: Superseded by B039 and B042. Release builds both signed store artifacts; publish preflights both providers before either upload and does not accept partial-release skip flags.
   ### Changed Files
   `.mprlab/ISSUES.md`, `PLAN.md`, `CHANGELOG.md`, `README.md`, `Makefile`, `scripts/release.sh`, `mobile/android-release-identity.json`, `mobile/app.config.js`, `mobile/scripts/build-android-bundle.mjs`, `mobile/scripts/build-ios-archive.mjs`, `mobile/scripts/mobile-calver-version.mjs`, `mobile/scripts/publish-android-play.mjs`, `mobile/scripts/submit-ios.mjs`, `mobile/scripts/validate-mobile-config.mjs`.
+- [x] [F117] Notify administrators of traffic storage incidents.
+  Report failed storage probes, lookups, reads and visit saves independently of the database. Bound delivery, suppress duplicates, protect request data and verify recovery and retry behavior.
+
+  Resolution: The one-second health probe reads the sites table. Independent pools reproduced an exclusive file lock and verified recovery. Local Pingwin and HTTP tests verified delivery per administrator, suppression, retry, recovery, cancellation and request privacy. Race checks passed.
+  Changed files: cmd/server/main.go and storage_alerts_test.go, the health and storage_alerts source and tests under internal/api, the Pingwin client and tests under internal/notifications, and docs/health.md.
 
 
 ## Planning
+*do not implement yet*
 
 - [ ] [P006] (P2) Decide how pricing plans map to product capabilities.
   Evidence: `/pricing` lists Subscriber CSV export as a Pro feature and Custom widget styling and removal of Powered by LoopAware branding as Business features. Every account can export subscribers and style the widget, the widget shows Built by Marco Polo Research Lab, and the application enforces no plans.
   Goal: Decide whether to enforce plan limits in the product or to limit the pricing copy to differences that apply. File the resulting implementation issues.
-
 - [x] [P005] (P1) Trace public client addresses through the live traffic proxy chain.
   The tyemirov.net thirty-day export inspected on November 19 contains 192 page views with only three distinct private network addresses in the IP field.
   This prevents independent public-address analysis of location and visitor identifier churn.
   Inspect the selected runtime's immediate proxy peer, trusted proxy configuration, and forwarded headers.
   Identify the owning application or Gateway boundary and the required correction from live evidence.
   Resolution: Live Docker network, container environment, and adapted Caddy route inspection confirmed the application-owned trusted CIDR mismatch. B178 owns the correction. Caddy has no upstream trusted-proxy override and uses standard forwarding-header replacement.
-
-
-- [x] [P004] (P1) Plan mobile avatar, site filter, and overview navigation changes
-
+- [x] [P004] (P1) Plan mobile avatar, site filter, and overview navigation changes.
   Goal:
   Define the implementation sequence for the mobile comments supplied on October 29, 2026.
 
@@ -6575,7 +6330,6 @@ Pull request delivery remains separate.
   Implementation changed files:
   `mobile/App.tsx`, `mobile/src/api.ts`, `mobile/src/avatar.ts`, `mobile/scripts/test-app-flow.mjs`, and `mobile/scripts/test-api-boundaries.mjs`.
   Documentation: `README.md` and this tracker.
-
 - [x] [P003] (P1) Define LoopAware adoption of shared MCP authorization.
   Goal:
   Convert the shared MCP outline into a LoopAware-specific implementation contract.
@@ -6596,7 +6350,6 @@ Pull request delivery remains separate.
   Governor retained twelve existing template differences. This task added no differences.
   F017 owns implementation. Application code and dependencies remain unchanged.
   Changed files: `.mprlab/MCP-ADOPTION.md`, `.mprlab/TERMINOLOGY.md`, and `.mprlab/ISSUES.md`.
-
 - [x] [P002] (P1) Select the portable LoopAware mobile release scope.
   Goal:
   Release the aggregate collector through the canonical lifecycle without dependence on machine-local signing credentials.
@@ -6621,9 +6374,6 @@ Pull request delivery remains separate.
   Decision:
   - On September 8, 2026, the owner selected the portable mobile migration for the current LoopAware rollout.
   - I040 owns implementation and validation. F016 source validation is complete.
-
-*do not implement yet*
-
 - [x] [P001] (P1) Define restricted analytics for child-audience applications.
   Goal:
   Identify the LoopAware changes required by Allergy Wheel's selected audience and automatic analytics.

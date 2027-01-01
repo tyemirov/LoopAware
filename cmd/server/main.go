@@ -256,6 +256,9 @@ func (application *ServerApplication) runCommand(command *cobra.Command, argumen
 		logger.Fatal("pinguin_notifier", zap.Error(notifierErr))
 	}
 	defer pinguinNotifier.Close()
+	storageAlerts, stopStorageAlerts := api.NewStorageAlerts(logger, pinguinNotifier, serverConfig.AdminEmailAddresses)
+	defer stopStorageAlerts()
+	router.Use(storageAlerts)
 	var subscriptionNotifier api.SubscriptionNotifier
 	if serverConfig.SubscriptionNotifications {
 		subscriptionNotifier = pinguinNotifier

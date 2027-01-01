@@ -145,6 +145,12 @@ The selected interval applies to all traffic panels and remains selected after a
 `7d` includes the current UTC day and the preceding six UTC days.
 Aggregate sites show daily request counts. Their unique visitor, engagement, device, and location metrics remain unavailable.
 
+On the web, “No visits yet” means the selected interval returned zero visits.
+A storage failure shows “Data is temporarily unavailable.” in the affected panel.
+Other panels can finish loading. Return to Traffic to retry. The selected site also refreshes
+when the page becomes visible or the browser reconnects. A late response for a previous site
+or interval cannot replace the current result.
+
 ## Page links
 
 Select a page under `Pages` on web or `Top pages` on mobile to open it. Web opens a new tab.

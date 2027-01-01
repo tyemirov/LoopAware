@@ -110,6 +110,211 @@ async function createTrafficSite() {
   });
 }
 
+const storageFailure = { status: 503, json: { error: 'storage_unavailable' } };
+const unavailableMessage = 'Data is temporarily unavailable.';
+
+test('traffic recovery clears stale counts and distinguishes failed panels from empty results', async ({ page }) => {
+  const site = await createTrafficSite();
+  await collectVisit(config, site, { url: `${site.allowed_origin}/song`, visitorId: buildVisitorId(), viewport: '375x667' });
+  await openDashboard(page, config, adminUser);
+  await selectSite(page, site.id);
+  await expect(page.locator('#top-pages-chart')).toContainText('/song');
+  await expect(page.locator('#visit-count')).toHaveText('1 visits');
+  const failedRequests = `**/api/sites/${site.id}/visits/{stats,trend,engagement,attribution}?interval=7days`;
+  await page.route(failedRequests, route => route.fulfill(storageFailure));
+  await page.locator('label[for="traffic-interval-7days"]').click();
+  await expect(page.locator('#top-pages-chart')).toHaveText(unavailableMessage);
+  await expect(page.locator('#traffic-status')).toHaveText(unavailableMessage);
+  await expect(page.locator('#traffic-trend-chart')).toHaveText(unavailableMessage);
+  await expect(page.locator('#traffic-engagement-summary')).toHaveText(unavailableMessage);
+  await expect(page.locator('#traffic-attribution-chart')).toHaveText(unavailableMessage);
+  await expect(page.locator('#visit-count')).toBeHidden();
+  await expect(page.locator('#unique-visitor-count')).toBeHidden();
+  await expect(page.locator('#device-types-chart .device-row')).toBeVisible();
+
+  await page.unroute(failedRequests);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#top-pages-chart')).toContainText('/song');
+  await expect(page.locator('#traffic-trend-chart svg')).toBeVisible();
+  await expect(page.locator('#visit-count')).toHaveText('1 visits');
+  await expect(page.locator('#unique-visitor-count')).toHaveText('1 unique');
+  await expect(page.locator('#traffic-status')).toBeHidden();
+  await expect(page.locator('#traffic-interval-7days')).toBeChecked();
+});
+
+test('traffic recovery keeps good panels when the trend fails and retries on tab return', async ({ page }) => {
+  const site = await createTrafficSite();
+  await collectVisit(config, site, { url: `${site.allowed_origin}/recording`, visitorId: buildVisitorId() });
+  const failedTrend = `**/api/sites/${site.id}/visits/trend*`;
+  await page.route(failedTrend, route => route.fulfill(storageFailure));
+  await openDashboard(page, config, adminUser);
+  await selectSite(page, site.id);
+  await expect(page.locator('#traffic-trend-chart')).toHaveText(unavailableMessage);
+  await expect(page.locator('#top-pages-chart')).toContainText('/recording');
+  await expect(page.locator('#visit-count')).toHaveText('1 visits');
+  await expect(page.locator('#traffic-status')).toHaveText(unavailableMessage);
+  await page.getByRole('tab', { name: 'Feedback', exact: true }).click();
+  await page.unroute(failedTrend);
+  await page.getByRole('tab', { name: 'Traffic', exact: true }).click();
+  await expect(page.locator('#traffic-trend-chart svg')).toBeVisible();
+  await expect(page.locator('#traffic-status')).toBeHidden();
+});
+
+test('traffic recovery supersedes a pending request for the same site and interval', async ({ page }) => {
+  const site = await createTrafficSite();
+  await collectVisit(config, site, { url: `${site.allowed_origin}/track`, visitorId: buildVisitorId() });
+  await openDashboard(page, config, adminUser);
+  await selectSite(page, site.id);
+  await expect(page.locator('#top-pages-chart')).toContainText('/track');
+  const statsRequest = `**/api/sites/${site.id}/visits/stats?interval=1day`;
+  let releaseResponse = () => {};
+  const responseGate = new Promise(resolve => { releaseResponse = () => resolve(undefined); });
+  await page.route(statsRequest, async route => {
+    await responseGate;
+    await route.fulfill(storageFailure);
+  }, { times: 1 });
+  try {
+    const started = page.waitForRequest(statsRequest);
+    await page.locator('label[for="traffic-interval-1day"]').click();
+    const pending = await started;
+    await expect(page.locator('#top-pages-chart')).toHaveText('Loading traffic…');
+    await expect(page.locator('#visit-count')).toBeHidden();
+    const cancelled = page.waitForEvent('requestfailed', { predicate: request => request === pending });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await cancelled;
+    await expect(page.locator('#top-pages-chart')).toContainText('/track');
+    await expect(page.locator('#visit-count')).toHaveText('1 visits');
+    await expect(page.locator('#traffic-status')).toBeHidden();
+  } finally {
+    releaseResponse();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('traffic recovery cancels the prior site when autosave changes the search results', async ({ page }) => {
+  const search = buildUniqueName('Matching songs');
+  const [first, second] = await Promise.all(['first', 'second'].map(label => createTestSite(config, buildAdminCookie(), {
+    name: `${search} ${label}`, allowedOrigin: buildUniqueOrigin(label), ownerEmail: config.adminEmail
+  })));
+  await collectVisit(config, first, { url: `${first.allowed_origin}/first`, visitorId: buildVisitorId() });
+  await collectVisit(config, second, { url: `${second.allowed_origin}/second`, visitorId: buildVisitorId() });
+  await collectVisit(config, second, { url: `${second.allowed_origin}/second`, visitorId: buildVisitorId() });
+  await openDashboard(page, config, adminUser);
+  await page.locator('#site-search-toggle-button').click();
+  await page.locator('#site-search-input').fill(search);
+  const matches = page.locator('#sites-list [data-site-id]');
+  await expect(matches).toHaveCount(2);
+  await selectSite(page, first.id);
+  await expect(page.locator('#top-pages-chart')).toContainText('/first');
+  await expect(page.locator('#visit-count')).toHaveText('1 visits');
+
+  const firstStats = `**/api/sites/${first.id}/visits/stats?interval=7days`;
+  let releaseResponse = () => {};
+  const responseGate = new Promise(resolve => { releaseResponse = () => resolve(undefined); });
+  await page.route(firstStats, async route => {
+    await responseGate;
+    await route.continue();
+  });
+  try {
+    const started = page.waitForRequest(firstStats);
+    await page.locator('label[for="traffic-interval-7days"]').click();
+    const pending = await started;
+    const cancelled = page.waitForEvent('requestfailed', { predicate: request => request === pending });
+    const name = page.locator('#edit-site-name');
+    await name.fill('Renamed first song');
+    await expect(matches).toHaveCount(1);
+    await expect(matches).toHaveAttribute('data-site-id', second.id);
+    await expect(matches).toHaveClass(/\bactive\b/);
+    await expect(name).toHaveValue(second.name);
+    await cancelled;
+    await expect(page.locator('#traffic-interval-7days')).toBeChecked();
+    await expect(page.locator('#top-pages-chart .path-row__label')).toHaveText('/second');
+    await expect(page.locator('#visit-count')).toHaveText('2 visits');
+    await expect(page.locator('#unique-visitor-count')).toHaveText('2 unique');
+    await expect(page.locator('#traffic-status')).toBeHidden();
+
+    await name.fill('Renamed second song');
+    await expect(matches).toHaveCount(0);
+    await expect(name).toHaveValue('');
+    await expect(page.locator('#visit-count')).toBeHidden();
+    await expect(page.locator('#unique-visitor-count')).toBeHidden();
+    await expect(page.locator('#top-pages-chart')).toHaveText('Select a site to see details.');
+  } finally {
+    releaseResponse();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('traffic recovery rejects incomplete results and clears the panels without a selected site', async ({ page }) => {
+  const site = await createTrafficSite();
+  await page.route(`**/api/sites/${site.id}/visits/{stats,trend,engagement,devices,attribution}*`, route =>
+    route.fulfill({ json: { site_id: site.id, interval: 'all' } }));
+  await openDashboard(page, config, adminUser);
+  await selectSite(page, site.id);
+  for (const panel of ['top-pages-chart', 'traffic-trend-chart', 'traffic-engagement-summary', 'device-types-chart', 'traffic-attribution-chart']) {
+    await expect(page.locator('#' + panel)).toHaveText('The traffic response was invalid.');
+  }
+  await expect(page.locator('#traffic-status')).toBeVisible();
+  await page.locator('#new-site-button').click();
+  await expect(page.locator('#traffic-status')).toBeHidden();
+  await expect(page.locator('#top-pages-chart')).toHaveText('Select a site to see details.');
+});
+
+test('traffic recovery keeps daily counts unavailable during a failed read', async ({ page }) => {
+  const site = await createTestSite(config, buildAdminCookie(), {
+    name: buildUniqueName('Daily traffic'), allowedOrigin: buildUniqueOrigin('daily-traffic'),
+    ownerEmail: config.adminEmail, trafficProfile: 'aggregate'
+  });
+  const failedStats = `**/api/sites/${site.id}/visits/stats*`;
+  await page.route(failedStats, route => route.fulfill(storageFailure));
+  await openDashboard(page, config, adminUser);
+  await selectSite(page, site.id);
+  await expect(page.locator('#traffic-status')).toHaveText(unavailableMessage);
+  await expect(page.locator('#visit-count')).toBeHidden();
+  await expect(page.locator('#top-pages-chart')).toHaveText('Unavailable for daily counts');
+  await page.unroute(failedStats);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#visit-count')).toHaveText('0 requests');
+  await expect(page.locator('#unique-visitor-count')).toHaveText('Unique visitors unavailable');
+  await expect(page.locator('#traffic-status')).toBeHidden();
+});
+
+test('traffic recovery keeps stale counts hidden after unrelated subscriber data arrives', async ({ page }) => {
+  const site = await createTrafficSite();
+  await collectVisit(config, site, { url: `${site.allowed_origin}/original`, visitorId: buildVisitorId() });
+  let releaseSubscribers = () => {};
+  const subscribersGate = new Promise(resolve => { releaseSubscribers = () => resolve(undefined); });
+  await page.route(`**/api/sites/${site.id}/subscribers`, async route => {
+    await subscribersGate;
+    await route.fulfill({ json: { subscribers: [{ id: 'subscriber', email: 'listener@example.com', status: 'confirmed' }] } });
+  });
+  try {
+    await openDashboard(page, config, adminUser);
+    await selectSite(page, site.id);
+    await expect(page.locator('#top-pages-chart')).toContainText('/original');
+    await page.route(`**/api/sites/${site.id}/visits/stats?interval=30days`, route => route.fulfill(storageFailure));
+    await page.locator('label[for="traffic-interval-30days"]').click();
+    await expect(page.locator('#top-pages-chart')).toHaveText(unavailableMessage);
+    releaseSubscribers();
+    await expect(page.locator('#subscribers-table-body')).toContainText('listener@example.com');
+    await expect(page.locator('#visit-count')).toBeHidden();
+    await expect(page.locator('#unique-visitor-count')).toBeHidden();
+  } finally {
+    releaseSubscribers();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('traffic recovery only shows no visits when the count is zero', async ({ page }) => {
+  const site = await createTrafficSite();
+  await collectVisit(config, site, { visitorId: buildVisitorId() });
+  await openDashboard(page, config, adminUser);
+  await selectSite(page, site.id);
+  await expect(page.locator('#visit-count')).toHaveText('1 visits');
+  await expect(page.locator('#top-pages-chart')).toHaveText('No page paths recorded.');
+  await expect(page.locator('#traffic-status')).toBeHidden();
+});
+
 test('traffic counts show zero for new sites', async ({ page }) => {
   const site = await createTrafficSite();
   await openDashboard(page, config, adminUser);

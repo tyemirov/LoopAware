@@ -1038,7 +1038,7 @@
                       <label class="btn btn-outline-secondary" for="traffic-interval-all">All</label>
                     </div>
                     <button id="traffic-export-button" class="btn btn-outline-secondary btn-sm" type="button">Download CSV</button>
-                    <div id="traffic-status" class="d-none py-1 px-2 small"></div>
+                    <div id="traffic-status" class="d-none py-1 px-2 small" role="status"></div>
                   </div>
                 </div>
               </div>
@@ -1727,6 +1727,7 @@
         var buttonLabels = parsedConfig.button_labels || {};
         var statusMessages = parsedConfig.status_messages || {};
         var errorMessages = parsedConfig.error_messages || {};
+        errorMessages.storage_unavailable = 'Data is temporarily unavailable.';
         errorMessages.invalid_traffic_report_schedule = errorMessages.invalid_traffic_report_schedule || 'Check the report schedule fields.';
         errorMessages.traffic_report_email_disabled = errorMessages.traffic_report_email_disabled || 'Traffic report email delivery is disabled.';
         errorMessages.traffic_report_send_failed = errorMessages.traffic_report_send_failed || 'Unable to send test report.';
@@ -2161,6 +2162,9 @@
         var allSitesTrafficReportAutosavePending = false;
         var allSitesTrafficReportAutosaveRequest = null;
         var allSitesTrafficPreviewRequest = null;
+        var selectedTrafficRequest = null;
+        var trafficLoadingMessage = 'Loading traffic…';
+        var invalidTrafficResponseMessage = 'The traffic response was invalid.';
         var reportSiteOpenVersion = 0;
         var allSitesTrafficLoadingMessage = 'Loading report…';
         var defaultGlobalTrafficReportId = 'all-sites-traffic';
@@ -3741,40 +3745,24 @@
             renderChartMessage(element, aggregateTrafficText.unavailable);
           });
         }
+        function clearVisitCounts() {
+          for (var badge of [visitCountElement, uniqueVisitorCountElement]) {
+            badge.classList.add('d-none');
+            badge.textContent = '';
+          }
+        }
         function setVisitCounts(total, unique) {
-          if (selectedTrafficIsAggregate()) {
-            if (visitCountElement) {
-              visitCountElement.classList.remove('d-none');
-              visitCountElement.textContent = total + (total === 1 ? ' request' : ' requests');
-            }
-            if (uniqueVisitorCountElement) {
-              uniqueVisitorCountElement.classList.remove('d-none');
-              uniqueVisitorCountElement.textContent = aggregateTrafficText.unique;
-            }
-            renderAggregateUnavailable();
+          if (unique === null) {
+            visitCountElement.classList.remove('d-none');
+            visitCountElement.textContent = total + (total === 1 ? ' request' : ' requests');
+            uniqueVisitorCountElement.classList.remove('d-none');
+            uniqueVisitorCountElement.textContent = aggregateTrafficText.unique;
             return;
           }
-
-          if (visitCountElement) {
-            var normalizedTotal = typeof total === 'number' && total > 0 ? total : 0;
-            if (normalizedTotal === 0) {
-              visitCountElement.classList.add('d-none');
-              visitCountElement.textContent = '';
-            } else {
-              visitCountElement.classList.remove('d-none');
-              visitCountElement.textContent = normalizedTotal + ' visits';
-            }
-          }
-          if (uniqueVisitorCountElement) {
-            var normalizedUnique = typeof unique === 'number' && unique > 0 ? unique : 0;
-            if (normalizedUnique === 0) {
-              uniqueVisitorCountElement.classList.add('d-none');
-              uniqueVisitorCountElement.textContent = '';
-            } else {
-              uniqueVisitorCountElement.classList.remove('d-none');
-              uniqueVisitorCountElement.textContent = normalizedUnique + ' unique';
-            }
-          }
+          visitCountElement.classList.toggle('d-none', total === 0);
+          visitCountElement.textContent = total === 0 ? '' : total + ' visits';
+          uniqueVisitorCountElement.classList.toggle('d-none', unique === 0);
+          uniqueVisitorCountElement.textContent = unique === 0 ? '' : unique + ' unique';
         }
         function setAllSitesTrafficCounts(report) {
           if (allSitesVisitCountElement) {
@@ -4341,7 +4329,6 @@
             setSiteCreatedAt(null);
             setFeedbackCount(0, 0);
             setSubscriberCount(0);
-            setVisitCounts(0, 0);
             return;
           }
           setSiteCreatedAt(site.created_at);
@@ -4349,9 +4336,6 @@
           setFeedbackCount(totalCount, messagesSearchQuery ? Math.min(totalCount, totalCount) : totalCount);
           var subscriberTotal = typeof site.subscriber_count === 'number' ? site.subscriber_count : 0;
           setSubscriberCount(subscriberTotal);
-          var visitTotal = typeof site.visit_count === 'number' ? site.visit_count : 0;
-          var uniqueTotal = typeof site.unique_visitor_count === 'number' ? site.unique_visitor_count : 0;
-          setVisitCounts(visitTotal, uniqueTotal);
         }
         function normalizeSearchQuery(value) {
           if (typeof value !== 'string') {
@@ -5357,8 +5341,6 @@
             return;
           }
           var renderOptions = options || {};
-          var skipFormPopulate = renderOptions.skipFormPopulate === true;
-          var skipDataRefresh = renderOptions.skipDataRefresh === true;
           var previousScrollTop = sitesList.scrollTop;
           while (sitesList.firstChild) {
             sitesList.removeChild(sitesList.firstChild);
@@ -5386,6 +5368,9 @@
             }
           }
 
+          var selectionUnchanged = previousSelectedSiteId === state.selectedSiteId;
+          var skipFormPopulate = selectionUnchanged && renderOptions.skipFormPopulate === true;
+          var skipDataRefresh = selectionUnchanged && renderOptions.skipDataRefresh === true;
           var selectedSite = null;
           var selectedListItem = null;
           filteredSites.forEach(function(site) {
@@ -5485,6 +5470,7 @@
           if (skipDataRefresh) {
             return;
           }
+          loadVisitStats();
           if (!state.selectedSiteId) {
             renderFeedbackPlaceholder(siteSearchQuery ? statusNoSiteMatches : statusMessages.select_site || '');
             renderTeamMembers([]);
@@ -5511,7 +5497,6 @@
             loadMessages();
             loadSubscribers();
             loadTeamMembers();
-            loadVisitStats();
             if (selectedSiteCanManage()) {
               loadTrafficReportSchedule();
             } else {
@@ -5526,7 +5511,6 @@
           renderMessages(state.siteMessages[state.selectedSiteId]);
           loadSubscribers();
           loadTeamMembers();
-          loadVisitStats();
           if (selectedSiteCanManage()) {
             loadTrafficReportSchedule();
           } else {
@@ -6079,30 +6063,21 @@
           return icon;
         }
 
-        function renderTopPages(pages) {
+        function renderTopPages(pages, visitCount) {
           if (!topPagesChart) {
             return;
           }
-          var items = Array.isArray(pages) ? pages : [];
           topPagesChart.innerHTML = '';
-          if (items.length === 0) {
-            renderChartMessage(topPagesChart, topPagesPlaceholder);
+          if (pages.length === 0) {
+            renderChartMessage(topPagesChart, visitCount === 0 ? topPagesPlaceholder : 'No page paths recorded.');
             return;
           }
-          var maximum = items.reduce(function(currentMaximum, entry) {
-            var value = Number(entry && entry.visit_count);
-            return Math.max(currentMaximum, Number.isFinite(value) ? value : 0);
+          var maximum = pages.reduce(function(currentMaximum, entry) {
+            return Math.max(currentMaximum, entry.visit_count);
           }, 0);
-          if (maximum <= 0) {
-            renderChartMessage(topPagesChart, topPagesPlaceholder);
-            return;
-          }
-          items.slice(0, 8).forEach(function(entry, index) {
-            var count = Number(entry && entry.visit_count);
-            if (!Number.isFinite(count) || count < 0) {
-              count = 0;
-            }
-            var path = entry && entry.path ? String(entry.path) : '/';
+          pages.slice(0, 8).forEach(function(entry, index) {
+            var count = entry.visit_count;
+            var path = entry.path;
             var row = document.createElement('div');
             row.className = 'path-row';
             row.setAttribute('aria-label', path + ' ' + count.toString() + ' visits');
@@ -9146,118 +9121,113 @@
         });
       }
 
+      function isTrafficCount(value) {
+        return Number.isSafeInteger(value) && value >= 0;
+      }
+
+      function hasTrafficRows(rows, labelKey) {
+        return Array.isArray(rows) && rows.every(function(row) {
+          return typeof row?.[labelKey] === 'string' && isTrafficCount(row.visit_count) && row.visit_count > 0;
+        });
+      }
+
       function loadVisitStats() {
+        selectedTrafficRequest?.abort();
         var selectedSiteId = state.selectedSiteId;
-        var isSelectedNewSite = selectedSiteId === newSiteOptionValue;
         var intervalSnapshot = currentTrafficInterval();
         updateTrafficControls();
-        if (!selectedSiteId || isSelectedNewSite) {
-          clearTrafficStatus();
-          setVisitCounts(0, 0);
-          renderTopPages([]);
-          renderDeviceTypes([]);
-          renderChartMessage(locationsMap, locationsPlaceholder);
-          renderTrendChart([]);
-          renderEngagementSummary({});
-          renderBarChart(trafficAttributionChart, [], { emptyMessage: 'No source data yet.' });
+        clearTrafficStatus();
+        clearVisitCounts();
+        if (!selectedSiteId || isNewSiteSelected()) {
+          [topPagesChart, trafficTrendChart, trafficEngagementSummary, trafficAttributionChart, deviceTypesChart, locationsMap]
+            .forEach(function(panel) { renderChartMessage(panel, statusMessages.select_site); });
           return;
         }
-        clearTrafficStatus();
-        var endpoint = trafficEndpoint(selectedSiteId, apiSiteVisitStatsSuffix, intervalSnapshot);
-        fetchJSON(endpoint).then(function(payload) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
+
+        var request = new AbortController();
+        selectedTrafficRequest = request;
+        var aggregate = selectedTrafficIsAggregate();
+        function loadPanel(suffix, panel, render) {
+          var endpoint = trafficEndpoint(selectedSiteId, suffix, intervalSnapshot);
+          renderChartMessage(panel, trafficLoadingMessage);
+          fetchJSON(endpoint, { signal: request.signal }).then(function(payload) {
+            if (request.signal.aborted) {
+              return;
+            }
+            if (payload?.site_id !== selectedSiteId) {
+              throw new Error(invalidTrafficResponseMessage);
+            }
+            render(payload);
+          }).catch(function(error) {
+            if (request.signal.aborted) {
+              return;
+            }
+            var message = error instanceof SyntaxError ? invalidTrafficResponseMessage : error.message;
+            showTrafficStatus(message);
+            renderChartMessage(panel, message);
+          });
+        }
+
+        loadPanel(apiSiteVisitStatsSuffix, aggregate ? null : topPagesChart, function(payload) {
+          var validMetrics = aggregate
+            ? payload.unique_visitor_count === null && payload.top_pages === null
+            : isTrafficCount(payload.unique_visitor_count) && hasTrafficRows(payload.top_pages, 'path');
+          if (!isTrafficCount(payload.visit_count) || !validMetrics) {
+            throw new Error(invalidTrafficResponseMessage);
           }
-          var total = typeof payload.visit_count === 'number' ? payload.visit_count : 0;
-          var unique = typeof payload.unique_visitor_count === 'number' ? payload.unique_visitor_count : 0;
-          setVisitCounts(total, unique);
-          if (selectedTrafficIsAggregate()) { renderAggregateUnavailable(); } else { renderTopPages(payload.top_pages || []); }
-        }).catch(function(error) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
+          if (!aggregate) {
+            renderTopPages(payload.top_pages, payload.visit_count);
           }
-          var message = error.message || statusMessages.load_failed || '';
-          showTrafficStatus(message);
-          renderChartMessage(topPagesChart, message);
+          setVisitCounts(payload.visit_count, payload.unique_visitor_count);
+        });
+        loadPanel(apiSiteVisitTrendSuffix, trafficTrendChart, function(payload) {
+          if (!Array.isArray(payload.trend) || !payload.trend.every(function(point) {
+            return typeof point?.date === 'string' && isTrafficCount(point.page_views)
+              && (aggregate ? point.unique_visitors === null : isTrafficCount(point.unique_visitors));
+          })) {
+            throw new Error(invalidTrafficResponseMessage);
+          }
+          renderTrendChart(payload.trend);
         });
 
-        var trendEndpoint = trafficEndpoint(selectedSiteId, apiSiteVisitTrendSuffix, intervalSnapshot);
-        fetchJSON(trendEndpoint).then(function(payload) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
+        if (aggregate) {
+          renderAggregateUnavailable();
+          return;
+        }
+        loadPanel(apiSiteVisitAttributionSuffix, trafficAttributionChart, function(payload) {
+          var sources = payload.sources === null ? [] : payload.sources;
+          if (!hasTrafficRows(sources, 'value')) {
+            throw new Error(invalidTrafficResponseMessage);
           }
-          renderTrendChart(payload.trend || []);
-        }).catch(function(error) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
-          showTrafficStatus(error.message || statusMessages.load_failed || '');
-          renderTrendChart([]);
-        });
-
-        if (selectedTrafficIsAggregate()) { renderAggregateUnavailable(); return; }
-
-        var attributionEndpoint = trafficEndpoint(selectedSiteId, apiSiteVisitAttributionSuffix, intervalSnapshot);
-        fetchJSON(attributionEndpoint).then(function(payload) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
-          renderBarChart(trafficAttributionChart, payload.sources || [], {
+          renderBarChart(trafficAttributionChart, sources, {
             labelKey: 'value',
             countKey: 'visit_count',
             emptyMessage: 'No source data yet.'
           });
-        }).catch(function(error) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
-          showTrafficStatus(error.message || statusMessages.load_failed || '');
-          renderChartMessage(trafficAttributionChart, error.message || statusMessages.load_failed || '');
         });
-
-        var engagementEndpoint = trafficEndpoint(selectedSiteId, apiSiteVisitEngagementSuffix, intervalSnapshot);
-        fetchJSON(engagementEndpoint).then(function(payload) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
+        loadPanel(apiSiteVisitEngagementSuffix, trafficEngagementSummary, function(payload) {
+          if (!isTrafficCount(payload.tracked_visitor_count) || !Number.isFinite(payload.returning_visitor_rate)
+            || !Number.isFinite(payload.average_pages_per_visitor)) {
+            throw new Error(invalidTrafficResponseMessage);
           }
-          renderEngagementSummary(payload || {});
-        }).catch(function(error) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
-          showTrafficStatus(error.message || statusMessages.load_failed || '');
-          renderChartMessage(trafficEngagementSummary, error.message || statusMessages.load_failed || '');
+          renderEngagementSummary(payload);
         });
-
-        var devicesEndpoint = trafficEndpoint(selectedSiteId, apiSiteVisitDevicesSuffix, intervalSnapshot);
-        fetchJSON(devicesEndpoint).then(function(payload) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
+        loadPanel(apiSiteVisitDevicesSuffix, deviceTypesChart, function(payload) {
+          var devices = payload.device_types === null ? [] : payload.device_types;
+          if (!hasTrafficRows(devices, 'device_type')) {
+            throw new Error(invalidTrafficResponseMessage);
           }
-          renderDeviceTypes(payload.device_types || []);
-        }).catch(function(error) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
-          var message = error.message || statusMessages.load_failed || '';
-          showTrafficStatus(message);
-          renderChartMessage(deviceTypesChart, message);
+          renderDeviceTypes(devices);
         });
-
-        var locationsEndpoint = trafficEndpoint(selectedSiteId, apiSiteVisitLocationsSuffix, intervalSnapshot);
-        fetchJSON(locationsEndpoint).then(function(payload) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
+        loadPanel(apiSiteVisitLocationsSuffix, locationsMap, function(payload) {
           renderLocations(parseLocationsReport(payload));
-        }).catch(function(error) {
-          if (state.selectedSiteId !== selectedSiteId || currentTrafficInterval() !== intervalSnapshot) {
-            return;
-          }
-          var message = error.message || statusMessages.load_failed || '';
-          showTrafficStatus(message);
-          renderChartMessage(locationsMap, message);
         });
+      }
+
+      function refreshVisibleTraffic() {
+        if (!document.hidden && !isAllSitesTrafficView() && dashboardSectionCurrentKey === 'traffic') {
+          loadVisitStats();
+        }
       }
 
       function exportSubscribers() {
@@ -10190,6 +10160,8 @@
             }
           });
         });
+        window.addEventListener('online', refreshVisibleTraffic);
+        document.addEventListener('visibilitychange', refreshVisibleTraffic);
         allSitesTrafficDaysGroup.addEventListener('change', loadAllSitesTrafficStats);
         allSitesTrafficSortButtons.forEach(function(button) {
           button.addEventListener('click', function() {
@@ -10220,7 +10192,11 @@
         if (dashboardSectionTabTraffic) {
           dashboardSectionTabTraffic.addEventListener('click', function(event) {
             event.preventDefault();
+            var returningToTraffic = dashboardSectionCurrentKey !== 'traffic';
             setDashboardSection('traffic');
+            if (returningToTraffic) {
+              loadVisitStats();
+            }
           });
         }
         if (dashboardSectionTabHealth) {

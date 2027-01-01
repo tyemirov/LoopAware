@@ -3,12 +3,17 @@ package storage
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"strings"
+	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
+	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
+	_ "modernc.org/sqlite" // Register the pure Go driver as "sqlite".
 
 	"github.com/MarkoPoloResearchLab/loopaware/internal/model"
 )
@@ -73,12 +78,53 @@ func openSQLiteDatabase(configuration Config) (*gorm.DB, error) {
 		return nil, ErrMissingDataSourceName
 	}
 
-	database, openErr := gorm.Open(sqlite.Open(configuration.DataSourceName), &gorm.Config{})
+	dataSourceName, err := sqliteDataSourceName(configuration.DataSourceName)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errorMessageOpenSQLiteDatabase, err)
+	}
+	dialect := sqlite.New(sqlite.Config{DriverName: DriverNameSQLite, DSN: dataSourceName})
+	database, openErr := gorm.Open(dialect, &gorm.Config{
+		Logger: logger.New(log.Default(), logger.Config{
+			LogLevel:             logger.Warn,
+			SlowThreshold:        200 * time.Millisecond,
+			ParameterizedQueries: true,
+		}),
+	})
 	if openErr != nil {
 		return nil, fmt.Errorf("%s: %w", errorMessageOpenSQLiteDatabase, openErr)
 	}
 
+	pool, poolErr := database.DB()
+	if poolErr != nil {
+		return nil, fmt.Errorf("storage: get sqlite connection pool: %w", poolErr)
+	}
+	// Queue this process's readers and writers in the pool before they contend for the file.
+	pool.SetMaxOpenConns(1)
 	return database, nil
+}
+
+func sqliteDataSourceName(configured string) (string, error) {
+	filename, query, _ := strings.Cut(configured, "?")
+	options, err := url.ParseQuery(query)
+	if err != nil {
+		return "", fmt.Errorf("parse sqlite connection options: %w", err)
+	}
+	if options.Has("_time_integer_format") {
+		return "", errors.New("sqlite integer timestamps conflict with traffic date windows")
+	}
+	// Preserve timestamp precision, UTC identity and calendar-day grouping.
+	for _, required := range []struct{ key, value string }{
+		{"_time_format", "sqlite"},
+		{"_timezone", "UTC"},
+	} {
+		for _, configuredValue := range options[required.key] {
+			if configuredValue != required.value {
+				return "", fmt.Errorf("sqlite traffic date windows require %s=%s", required.key, required.value)
+			}
+		}
+		options.Set(required.key, required.value)
+	}
+	return filename + "?" + options.Encode(), nil
 }
 
 // AutoMigrate runs database migrations for the storage layer models.
@@ -137,7 +183,7 @@ func backfillPortfolioTrafficReportScheduleIDs(database *gorm.DB) error {
 		return nil
 	}
 	return database.Model(&model.PortfolioTrafficReportSchedule{}).
-		Where("report_id = ? OR report_id IS NULL", "").
+		Where(clause.Or(clause.Eq{Column: "report_id", Value: ""}, clause.Eq{Column: "report_id", Value: nil})).
 		Update("report_id", model.PortfolioTrafficReportDefaultID).Error
 }
 
@@ -150,14 +196,14 @@ func backfillSubscriberAudienceKeys(database *gorm.DB) error {
 	var subscribers []subscriberAudienceBackfillRecord
 	if err := database.Model(&model.Subscriber{}).
 		Select("id", "source_url").
-		Where("audience_key = ? OR audience_key = '' OR audience_key IS NULL", model.SubscriberAudienceDefault).
+		Where(clause.Or(clause.IN{Column: "audience_key", Values: []any{model.SubscriberAudienceDefault, ""}}, clause.Eq{Column: "audience_key", Value: nil})).
 		Find(&subscribers).Error; err != nil {
 		return err
 	}
 	for _, subscriber := range subscribers {
 		audienceKey := subscriberAudienceKeyFromSourceURL(subscriber.SourceURL)
 		if err := database.Model(&model.Subscriber{}).
-			Where("id = ?", subscriber.ID).
+			Where(map[string]any{"id": subscriber.ID}).
 			Update("audience_key", audienceKey).Error; err != nil {
 			return err
 		}

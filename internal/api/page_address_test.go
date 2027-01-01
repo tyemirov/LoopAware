@@ -106,7 +106,7 @@ func TestVisitStatsReportsPageAddressFailure(testingT *testing.T) {
 	router.GET("/api/sites/:id/visits/stats", harness.handlers.VisitStats)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/sites/"+site.ID+"/visits/stats", nil))
-	require.Equal(testingT, http.StatusInternalServerError, recorder.Code)
-	require.JSONEq(testingT, `{"error":"query_failed"}`, recorder.Body.String())
+	require.Equal(testingT, http.StatusServiceUnavailable, recorder.Code)
+	require.JSONEq(testingT, `{"error":"storage_unavailable"}`, recorder.Body.String())
 	require.Equal(testingT, 1, failures)
 }

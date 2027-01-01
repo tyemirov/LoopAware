@@ -142,11 +142,11 @@ func TestListSitesReportsQueryError(testingT *testing.T) {
 	context.Set(testSessionContextKey, &api.CurrentUser{Email: testAdminEmailAddress, Role: api.RoleAdmin})
 
 	harness.handlers.ListSites(context)
-	require.Equal(testingT, http.StatusInternalServerError, recorder.Code)
+	require.Equal(testingT, http.StatusServiceUnavailable, recorder.Code)
 
 	var responseBody map[string]string
 	require.NoError(testingT, json.Unmarshal(recorder.Body.Bytes(), &responseBody))
-	require.Equal(testingT, errorCodeQueryFailed, responseBody[jsonErrorKey])
+	require.Equal(testingT, "storage_unavailable", responseBody[jsonErrorKey])
 }
 
 func TestListSitesRequiresAuth(testingT *testing.T) {

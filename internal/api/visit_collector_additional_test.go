@@ -28,7 +28,7 @@ const (
 	testVisitRefererQuery       = "http://visitors.example/from-query"
 	testVisitSaveErrorOrigin    = "http://savefail.example"
 	testVisitSaveErrorURL       = "http://savefail.example/page"
-	testVisitSaveFailedToken    = "save_failed"
+	testVisitSaveFailedToken    = "storage_unavailable"
 	testVisitBotUserAgent       = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 	testVisitWhatsAppUserAgent  = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 WhatsApp/2.24.3.78"
 )
@@ -99,7 +99,7 @@ func TestCollectVisitReportsSaveError(testingT *testing.T) {
 	request.Header.Set("Origin", testVisitSaveErrorOrigin)
 	api.router.ServeHTTP(recorder, request)
 
-	require.Equal(testingT, http.StatusInternalServerError, recorder.Code)
+	require.Equal(testingT, http.StatusServiceUnavailable, recorder.Code)
 	require.Contains(testingT, recorder.Body.String(), testVisitSaveFailedToken)
 }
 
