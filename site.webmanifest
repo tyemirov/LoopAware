@@ -1,0 +1,21 @@
+{
+  "name": "LoopAware",
+  "short_name": "LoopAware",
+  "description": "Feedback widget, subscriber capture, and traffic analytics for developers and agencies.",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/loopaware-logo-256x256.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "/loopaware-logo-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
