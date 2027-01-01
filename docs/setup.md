@@ -147,7 +147,9 @@ The `schema_prepared` log event reports the elapsed milliseconds and counts of o
 creates, alterations and drops. A table rebuild requires schema changes. Check for a positive statement
 count and zero creates, alterations and drops on an unchanged schema. A drop followed by a
 creation can indicate index replacement even when the final list of indexes is unchanged.
-The open B345 issue accounts for one drop and one creation of the portfolio schedule email index on restart.
+On first initialization, GORM establishes uniqueness per user and report. A one-time migration
+then replaces any obsolete email-only unique index and records success in `schema_migrations`
+in the same transaction. The ordinary email lookup index stays in place on later starts.
 Use the YAML `admins` list for [storage alerts](health.md#storage-alerts).
 
 ### 2. Placeholder inputs

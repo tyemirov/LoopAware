@@ -3984,6 +3984,20 @@ Pull request delivery remains separate.
   Add a file-backed startup regression to the focused traffic tests. Exercise current and previously populated schemas, including other affected models. Verify the operations GORM performs on repeated starts and count all visits after reopening. Verify that a real schema change is still applied.
 
   Resolved (2027-01-01): Removed SQLite text size hints in internal/model while preserving domain validation and indexes. Added parameter-safe startup counts in internal/storage and cmd/server and documented them in docs/setup.md. The file-backed regression reproduced 192 temporary-table operations before the fix. Three populated restarts retained 8,999 visits with no table or visit-index replacements. An older schema gained missing fields and a removed index was repaired. CGO-disabled tests, race checks, unit tests, lint and 57 API cases passed. B345 covers the separate portfolio lookup index.
+- [x] [B345] Preserve the current portfolio schedule email index on restart.
+  Goal:
+  Keep the current user email index intact when the portfolio traffic report schedule already has the expected schema.
+
+  Evidence:
+  The startup helper dropLegacyPortfolioTrafficScheduleUserEmailIndex drops idx_portfolio_traffic_report_schedules_user_email by name. GORM creates the same index for PortfolioTrafficReportSchedule.UserEmail on each start. Production recorded both operations. Repeat initialization reproduced both operations with the previous driver and the current driver even when all unnecessary table copies were eliminated.
+
+  Requirements:
+  Retire the obsolete uniqueness constraint through a tracked migration while preserving the current lookup index and the compound uniqueness rule for user and report.
+
+  Validation:
+  Exercise both the obsolete unique index and the current index with populated file-backed databases. Verify schedule preservation, multiple reports for one user, uniqueness within one report and zero repeated changes to the current index on reopening.
+
+  Resolved (2027-01-01): Replaced the unconditional drop in internal/storage/database.go with a transactional gormigrate step in portfolio_index_migration.go. Updated go.mod, go.sum, docs/setup.md, portfolio_index_migration_test.go and schema_startup_test.go. Both historical names and the current lookup passed file-backed checks for preserved schedules, uniqueness, rollback, retry and no schema changes on repeat starts. CGO-disabled tests, race checks, unit tests, lint, 57 API cases and 23 dashboard cases passed.
 
 
 ## Improvements

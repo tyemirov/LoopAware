@@ -21,7 +21,7 @@ type startupTrace struct {
 	logger.Interface
 	replacements      int
 	visitIndexChanges int
-	unrelatedChanges  []string
+	indexChanges      []string
 }
 
 func (trace *startupTrace) Trace(_ context.Context, _ time.Time, render func() (string, int64), _ error) {
@@ -34,10 +34,7 @@ func (trace *startupTrace) Trace(_ context.Context, _ time.Time, render func() (
 		if strings.Contains(text, "idx_site_visits_") {
 			trace.visitIndexChanges++
 		}
-		// The existing portfolio lookup repair is tracked separately in B345.
-		if !strings.Contains(text, "idx_portfolio_traffic_report_schedules_user_email") {
-			trace.unrelatedChanges = append(trace.unrelatedChanges, text)
-		}
+		trace.indexChanges = append(trace.indexChanges, text)
 	}
 }
 
@@ -85,13 +82,13 @@ func TestTrafficIdentityPopulatedSchemaIsStable(testingT *testing.T) {
 			require.NoError(testingT, storage.AutoMigrate(database.Session(&gorm.Session{Logger: trace})))
 			require.Zero(testingT, trace.replacements, "GORM must leave populated tables intact")
 			require.Zero(testingT, trace.visitIndexChanges, "existing visit indexes must stay in place")
-			require.Empty(testingT, trace.unrelatedChanges)
+			require.Empty(testingT, trace.indexChanges)
 			activity, err := storage.PrepareSchema(database)
 			require.NoError(testingT, err)
 			require.Positive(testingT, activity.Statements)
 			require.Zero(testingT, activity.Alters)
-			require.LessOrEqual(testingT, activity.Creates, 1)
-			require.LessOrEqual(testingT, activity.Drops, 1)
+			require.Zero(testingT, activity.Creates)
+			require.Zero(testingT, activity.Drops)
 			var count int64
 			require.NoError(testingT, database.Model(&model.SiteVisit{}).Where(model.SiteVisit{SiteID: site.ID}).Count(&count).Error)
 			require.EqualValues(testingT, startupVisitCount, count)
@@ -134,6 +131,8 @@ func TestTrafficIdentityStartupAddsMissingVisitColumns(testingT *testing.T) {
 	require.NoError(testingT, err)
 	require.Positive(testingT, activity.Statements)
 	require.Zero(testingT, activity.Alters)
+	require.Zero(testingT, activity.Creates)
+	require.Zero(testingT, activity.Drops)
 	var visit model.SiteVisit
 	require.NoError(testingT, database.First(&visit, model.SiteVisit{ID: previous.ID}).Error)
 	require.Equal(testingT, previous.SiteID, visit.SiteID)
