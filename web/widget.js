@@ -19,8 +19,8 @@
   var panelAutoHideDelayMilliseconds = 2000;
   var panelVerticalSpacingPixels = 64;
   var widgetBrandingElementID = "mp-feedback-branding";
-  var widgetBrandingLinkURL = "https://mprlab.com";
-  var widgetBrandingLinkText = "Marco Polo Research Lab";
+  var widgetBrandingLinkURL = "https://loopaware.mprlab.com/?utm_source=widget&utm_medium=referral&utm_campaign=widget-credit";
+  var widgetBrandingLinkText = "LoopAware";
   var widgetBrandingFontSizeValue = "10px";
   var widgetBrandingMarginTopValue = "2px";
   var widgetBrandingTextAlignValue = "center";
@@ -30,7 +30,7 @@
   var widgetBrandingTextDecorationValue = "none";
   var widgetBrandingLineHeightValue = "1.2";
   var widgetBrandingLinkColorValue = "#b8860b";
-  var widgetBrandingStaticText = "Built by ";
+  var widgetBrandingStaticText = "Powered by ";
   var widgetHeaderContainerDisplayValue = "flex";
   var widgetHeaderContainerAlignItemsValue = "center";
   var widgetHeaderContainerJustifyContentValue = "space-between";
