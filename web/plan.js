@@ -18,6 +18,7 @@ const BILLING_PATH = '/api/billing';
 const CHECKOUTS_PATH = '/api/billing/checkouts';
 const PADDLE_SCRIPT_URL = 'https://cdn.paddle.com/paddle/v2/paddle.js';
 const PADDLE_SANDBOX_ENVIRONMENT = 'sandbox';
+const PADDLE_PAYMENT_LINK_PARAMETER = '_ptxn';
 const PADDLE_CHECKOUT_COMPLETED_EVENT = 'checkout.completed';
 const AUTH_STATE_CHANGE_EVENT = 'loopaware:auth-state-change';
 const AUTH_STATE_ATTRIBUTE = 'data-loopaware-auth-state';
@@ -91,6 +92,29 @@ function apiOrigin() {
 }
 
 /**
+ * Renews an expired session and repeats the request.
+ * @param {string} path
+ * @param {RequestInit} options
+ * @returns {Promise<Response>}
+ */
+function requestBilling(path, options) {
+  return /** @type {any} */ (window).MPRUI.authenticatedFetch(headerElement, `${apiOrigin()}${path}`, options, {
+    mutationReplay: 'authorization-before-domain-work'
+  });
+}
+
+/**
+ * Keeps the sign-in view when a request failed because the session ended.
+ * @param {string} message
+ * @param {{ options?: boolean, refresh?: boolean }} visible
+ */
+function renderFailure(message, visible) {
+  if (headerElement.getAttribute(AUTH_STATE_ATTRIBUTE) !== AUTH_STATE_UNAUTHENTICATED) {
+    render(message, visible);
+  }
+}
+
+/**
  * @param {string} message
  * @param {{ signIn?: boolean, options?: boolean, current?: boolean, refresh?: boolean }} [visible]
  */
@@ -127,14 +151,33 @@ function renderAccount(account) {
 
 async function loadAccount() {
   render(MESSAGES.loading);
+  /** @type {BillingAccount} */
+  let account;
   try {
-    const response = await fetch(`${apiOrigin()}${BILLING_PATH}`, { credentials: 'include', cache: 'no-store' });
+    const response = await requestBilling(BILLING_PATH, { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`plan_page.account_request_failed: ${response.status}`);
     }
-    renderAccount(await response.json());
+    account = await response.json();
+    renderAccount(account);
   } catch (error) {
-    render(MESSAGES.accountFailed, { refresh: true });
+    renderFailure(MESSAGES.accountFailed, { refresh: true });
+    throw error;
+  }
+  if (account.enabled && new URLSearchParams(window.location.search).has(PADDLE_PAYMENT_LINK_PARAMETER)) {
+    await openPaymentLink(account);
+  }
+}
+
+/**
+ * Paddle.js opens the transaction that a payment link names when it starts.
+ * @param {BillingAccount} account
+ */
+async function openPaymentLink(account) {
+  try {
+    await loadPaddle(account);
+  } catch (error) {
+    renderFailure(MESSAGES.checkoutFailed, { refresh: true });
     throw error;
   }
 }
@@ -186,22 +229,21 @@ async function openCheckout(account, plan) {
   setBuyButtonsDisabled(true);
   render(MESSAGES.opening, { options: true });
   try {
-    const response = await fetch(`${apiOrigin()}${CHECKOUTS_PATH}`, {
+    const response = await requestBilling(CHECKOUTS_PATH, {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ plan })
     });
     const payload = await response.json();
     if (!response.ok) {
-      render(CHECKOUT_ERROR_MESSAGES[payload.error] ?? MESSAGES.checkoutFailed, { options: true });
+      renderFailure(CHECKOUT_ERROR_MESSAGES[payload.error] ?? MESSAGES.checkoutFailed, { options: true });
       return;
     }
     const paddle = await loadPaddle(account);
     paddle.Checkout.open({ transactionId: payload.transaction_id });
     render(MESSAGES.choose, { options: true });
   } catch (error) {
-    render(MESSAGES.checkoutFailed, { options: true });
+    renderFailure(MESSAGES.checkoutFailed, { options: true });
     throw error;
   } finally {
     setBuyButtonsDisabled(false);

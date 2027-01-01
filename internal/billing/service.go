@@ -55,26 +55,28 @@ type Account struct {
 type Service struct {
 	database    *gorm.DB
 	paddle      *sharedbilling.PaddleSubscriptionClient
+	environment string
 	priceIDs    map[model.BillingPlan]string
 	checkoutURL string
 }
 
-// NewService connects the checkout records to the Paddle client. The checkout
-// URL is the HTTPS page that opens Paddle.js.
-func NewService(database *gorm.DB, paddle *sharedbilling.PaddleSubscriptionClient, priceIDs map[model.BillingPlan]string, checkoutURL string) *Service {
-	return &Service{database: database, paddle: paddle, priceIDs: priceIDs, checkoutURL: checkoutURL}
+// NewService connects the checkout records to the Paddle client. The service
+// reads only the records of its Paddle environment. The checkout URL is the
+// HTTPS page that opens Paddle.js.
+func NewService(database *gorm.DB, paddle *sharedbilling.PaddleSubscriptionClient, environment string, priceIDs map[model.BillingPlan]string, checkoutURL string) *Service {
+	return &Service{database: database, paddle: paddle, environment: environment, priceIDs: priceIDs, checkoutURL: checkoutURL}
 }
 
 // Account reads the current billing state from Paddle.
 func (service *Service) Account(ctx context.Context, userEmail string) (Account, error) {
-	foundingAvailable, err := service.foundingAvailable(ctx)
+	foundingAccounts, err := service.foundingAccounts(ctx)
 	if err != nil {
 		return Account{}, err
 	}
-	account := Account{FoundingAvailable: foundingAvailable}
+	account := Account{FoundingAvailable: len(foundingAccounts) < FoundingAccountLimit}
 	var checkouts []model.BillingCheckout
 	if err := service.database.WithContext(ctx).
-		Where(map[string]any{"user_email": userEmail}).
+		Where(map[string]any{"environment": service.environment, "user_email": userEmail}).
 		Order("created_at desc").
 		Find(&checkouts).Error; err != nil {
 		return Account{}, fmt.Errorf("list billing checkouts: %w", err)
@@ -122,13 +124,18 @@ func (service *Service) CreateCheckout(ctx context.Context, userEmail string, pl
 	if account.PaymentProcessing {
 		return "", ErrPaymentProcessing
 	}
-	if plan == model.BillingPlanBusinessFounding && !account.FoundingAvailable {
-		return "", ErrFoundingSoldOut
+	if plan == model.BillingPlanBusinessFounding {
+		if !account.FoundingAvailable {
+			return "", ErrFoundingSoldOut
+		}
+		if err := service.confirmFoundingPlace(ctx); err != nil {
+			return "", err
+		}
 	}
 
 	var unpaid []model.BillingCheckout
 	if err := service.database.WithContext(ctx).
-		Where(map[string]any{"user_email": userEmail, "plan": plan, "price_id": priceID, "subscription_id": ""}).
+		Where(map[string]any{"environment": service.environment, "user_email": userEmail, "plan": plan, "price_id": priceID, "subscription_id": ""}).
 		Limit(1).
 		Find(&unpaid).Error; err != nil {
 		return "", fmt.Errorf("find unpaid billing checkout: %w", err)
@@ -137,7 +144,7 @@ func (service *Service) CreateCheckout(ctx context.Context, userEmail string, pl
 		return unpaid[0].TransactionID, nil
 	}
 
-	checkout := model.BillingCheckout{ID: storage.NewID(), UserEmail: userEmail, Plan: plan, PriceID: priceID}
+	checkout := model.BillingCheckout{ID: storage.NewID(), UserEmail: userEmail, Environment: service.environment, Plan: plan, PriceID: priceID}
 	transaction, err := service.paddle.CreateCheckout(ctx, sharedbilling.PaddleSubscriptionCheckoutInput{
 		PriceID:     priceID,
 		CheckoutURL: service.checkoutURL,
@@ -185,17 +192,53 @@ func (service *Service) resolvePayment(ctx context.Context, checkout model.Billi
 	return "", false, nil
 }
 
-// foundingAvailable counts every account that ever paid the founding price, so
+// foundingAccounts returns every account with a saved founding subscription, so
 // a cancellation does not put its place back on sale.
-func (service *Service) foundingAvailable(ctx context.Context) (bool, error) {
-	var foundingAccounts int64
+func (service *Service) foundingAccounts(ctx context.Context) (map[string]struct{}, error) {
+	var userEmails []string
 	if err := service.database.WithContext(ctx).
 		Model(&model.BillingCheckout{}).
-		Where(map[string]any{"plan": model.BillingPlanBusinessFounding}).
+		Where(map[string]any{"environment": service.environment, "plan": model.BillingPlanBusinessFounding}).
 		Not(map[string]any{"subscription_id": ""}).
-		Distinct("user_email").
-		Count(&foundingAccounts).Error; err != nil {
-		return false, fmt.Errorf("count founding accounts: %w", err)
+		Distinct().
+		Pluck("user_email", &userEmails).Error; err != nil {
+		return nil, fmt.Errorf("list founding accounts: %w", err)
 	}
-	return foundingAccounts < FoundingAccountLimit, nil
+	accounts := make(map[string]struct{}, len(userEmails))
+	for _, userEmail := range userEmails {
+		accounts[userEmail] = struct{}{}
+	}
+	return accounts, nil
+}
+
+// confirmFoundingPlace reads every unresolved founding checkout from Paddle
+// before a sale, because a customer can pay and never open the plan page again.
+func (service *Service) confirmFoundingPlace(ctx context.Context) error {
+	var unresolved []model.BillingCheckout
+	if err := service.database.WithContext(ctx).
+		Where(map[string]any{"environment": service.environment, "plan": model.BillingPlanBusinessFounding, "subscription_id": ""}).
+		Find(&unresolved).Error; err != nil {
+		return fmt.Errorf("list unresolved founding checkouts: %w", err)
+	}
+	var processingEmails []string
+	for _, checkout := range unresolved {
+		_, processing, err := service.resolvePayment(ctx, checkout)
+		if err != nil {
+			return err
+		}
+		if processing {
+			processingEmails = append(processingEmails, checkout.UserEmail)
+		}
+	}
+	accounts, err := service.foundingAccounts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, userEmail := range processingEmails {
+		accounts[userEmail] = struct{}{}
+	}
+	if len(accounts) >= FoundingAccountLimit {
+		return ErrFoundingSoldOut
+	}
+	return nil
 }

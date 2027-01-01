@@ -106,14 +106,19 @@ func newBillingFixture(testingT *testing.T) billingFixture {
 	database, err := storage.OpenDatabase(testutil.NewSQLiteTestDatabase(testingT).Configuration())
 	require.NoError(testingT, err)
 	require.NoError(testingT, storage.AutoMigrate(database))
+	return newBillingFixtureForEnvironment(testingT, database, "sandbox")
+}
+
+func newBillingFixtureForEnvironment(testingT *testing.T, database *gorm.DB, environment string) billingFixture {
+	testingT.Helper()
 	paddle, client := newPaddleServer(testingT)
-	service := billing.NewService(database, client, map[model.BillingPlan]string{
+	service := billing.NewService(database, client, environment, map[model.BillingPlan]string{
 		model.BillingPlanPro:              "pri_pro",
 		model.BillingPlanBusiness:         "pri_business",
 		model.BillingPlanBusinessFounding: "pri_founding",
 	}, billingPageURL)
 	handlers := api.NewBillingHandlers(zap.NewNop(), service, api.BillingPublicConfig{
-		Environment:       "sandbox",
+		Environment:       environment,
 		ClientToken:       "test_token",
 		CustomerPortalURL: "https://portal.example/cpl_1",
 	})
@@ -218,6 +223,41 @@ func TestBillingLimitsTheFoundingPrice(testingT *testing.T) {
 	fixture.paddle.subscriptions["sub_txn_1"]["status"] = "canceled"
 	require.Empty(testingT, fixture.account("agency1@example.com")["plan"])
 	require.Equal(testingT, false, fixture.account(billingCustomerEmail)["founding_available"], "a cancellation keeps its place")
+}
+
+func TestBillingCountsFoundingBuyersWhoDoNotReturn(testingT *testing.T) {
+	fixture := newBillingFixture(testingT)
+	for accountNumber := 1; accountNumber <= billing.FoundingAccountLimit; accountNumber++ {
+		email := fmt.Sprintf("agency%d@example.com", accountNumber)
+		transactionID := fixture.buy(email, model.BillingPlanBusinessFounding, http.StatusCreated)["transaction_id"].(string)
+		if accountNumber == billing.FoundingAccountLimit {
+			fixture.paddle.transactions[transactionID] = paddleTransaction(transactionID, "paid", "")
+			continue
+		}
+		fixture.paddle.pay(transactionID, "sub_"+transactionID)
+	}
+
+	require.Equal(testingT, "founding_sold_out", fixture.buy(billingCustomerEmail, model.BillingPlanBusinessFounding, http.StatusConflict)["error"])
+	fixture.buy(billingCustomerEmail, model.BillingPlanBusiness, http.StatusCreated)
+}
+
+func TestBillingSeparatesThePaddleEnvironments(testingT *testing.T) {
+	sandbox := newBillingFixture(testingT)
+	for accountNumber := 1; accountNumber <= billing.FoundingAccountLimit; accountNumber++ {
+		email := fmt.Sprintf("agency%d@example.com", accountNumber)
+		transactionID := sandbox.buy(email, model.BillingPlanBusinessFounding, http.StatusCreated)["transaction_id"].(string)
+		sandbox.paddle.pay(transactionID, "sub_"+transactionID)
+		require.Equal(testingT, "business_founding", sandbox.account(email)["plan"])
+	}
+	sandbox.buy(billingCustomerEmail, model.BillingPlanPro, http.StatusCreated)
+
+	// The production account knows none of the sandbox transactions.
+	production := newBillingFixtureForEnvironment(testingT, sandbox.database, "production")
+	for _, email := range []string{"agency1@example.com", billingCustomerEmail} {
+		account := production.account(email)
+		require.Empty(testingT, account["plan"])
+		require.Equal(testingT, true, account["founding_available"])
+	}
 }
 
 func TestBillingReportsFailures(testingT *testing.T) {

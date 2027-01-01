@@ -55,4 +55,11 @@ func TestBillingConfigurationIsOptionalAndComplete(testingT *testing.T) {
 		require.ErrorIs(testingT, loadError, serverconfig.ErrMissingRequired)
 		require.ErrorContains(testingT, loadError, fieldPath)
 	}
+
+	_, loadError = load(strings.Replace(billingSection, "environment: sandbox", "environment: production", 1))
+	require.NoError(testingT, loadError)
+	for _, environment := range []string{"Sandbox", `" sandbox "`, "staging"} {
+		_, loadError := load(strings.Replace(billingSection, "environment: sandbox", "environment: "+environment, 1))
+		require.ErrorIs(testingT, loadError, serverconfig.ErrInvalidBillingEnvironment)
+	}
 }

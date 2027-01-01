@@ -5555,7 +5555,7 @@ Pull request delivery remains separate.
   Goal: A signed-in customer can pay for Pro or Business, and see the plan, without an email exchange.
   Evidence: On January 1, 2027, the pricing page offered $39 and $99 plans and a $49 founding price, and each one was sold by email.
   Requirements: Use `PaddleSubscriptionClient` from `github.com/tyemirov/utils`, so Paddle owns the payment state and no webhook is needed. Record which account opened each checkout. Do not send the account email to Paddle. Limit the founding price to 10 accounts. Keep payment off until the runtime YAML contains a complete `billing` section.
-  Validation: All Go tests pass. The billing tests use a local stand-in for the Paddle API. All 23 request tests in `seo-public-pages.spec.js` pass.
+  Validation: All Go tests pass. The billing tests use a local stand-in for the Paddle API. All 23 request tests in `seo-public-pages.spec.js` pass. The browser tests in `plan-page.spec.js` cover payment links and session renewal.
   Remaining: Create the Paddle prices, keys, and website approval that `docs/billing.md` lists. Then add the `billing` section and its private inputs to the production configuration, link `/pricing` and Account Settings to `/plan/`, and complete a sandbox purchase.
 
 - [x] [F036] (P1) Open a top page in the browser from the Traffic tab.

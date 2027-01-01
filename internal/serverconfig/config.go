@@ -14,6 +14,9 @@ import (
 const (
 	// DefaultPath is the canonical backend runtime config path.
 	DefaultPath = "configs/config.loopaware.yml"
+
+	billingEnvironmentSandbox    = "sandbox"
+	billingEnvironmentProduction = "production"
 )
 
 var (
@@ -23,6 +26,8 @@ var (
 	ErrInvalidTrustedProxyCIDR = errors.New("serverconfig.invalid_trusted_proxy_cidr")
 	// ErrUntrustedEdgeGeoProxyCIDR reports an edge metadata source outside the trusted proxy boundary.
 	ErrUntrustedEdgeGeoProxyCIDR = errors.New("serverconfig.untrusted_edge_geo_proxy_cidr")
+	// ErrInvalidBillingEnvironment reports a billing environment that is not exactly sandbox or production.
+	ErrInvalidBillingEnvironment = errors.New("serverconfig.invalid_billing_environment")
 )
 
 // Config captures the populated backend runtime configuration.
@@ -179,6 +184,9 @@ func NewConfig(configFilePath string, document Document) (Config, error) {
 	missingFields := missingRequiredFields(config, document)
 	if len(missingFields) > 0 {
 		return Config{}, fmt.Errorf("%w: %s", ErrMissingRequired, strings.Join(missingFields, ", "))
+	}
+	if billing := document.Billing; billing != nil && billing.Environment != billingEnvironmentSandbox && billing.Environment != billingEnvironmentProduction {
+		return Config{}, fmt.Errorf("%w: billing.environment: %q", ErrInvalidBillingEnvironment, billing.Environment)
 	}
 	trustedProxyCIDRs, trustedProxyError := parseCanonicalCIDRs("server.trusted_proxy_cidrs", document.Server.TrustedProxyCIDRs)
 	if trustedProxyError != nil {

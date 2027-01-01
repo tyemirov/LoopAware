@@ -22,7 +22,7 @@ func newBillingHandlers(database *gorm.DB, logger *zap.Logger, configuration *se
 	if err != nil {
 		return nil, fmt.Errorf("configure billing: %w", err)
 	}
-	service := billing.NewService(database, paddle, map[model.BillingPlan]string{
+	service := billing.NewService(database, paddle, configuration.Environment, map[model.BillingPlan]string{
 		model.BillingPlanPro:              configuration.PriceIDs.Pro,
 		model.BillingPlanBusiness:         configuration.PriceIDs.Business,
 		model.BillingPlanBusinessFounding: configuration.PriceIDs.BusinessFounding,

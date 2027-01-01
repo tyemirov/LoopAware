@@ -15,10 +15,12 @@ const (
 )
 
 // BillingCheckout links one Paddle checkout to the account that opened it.
-// SubscriptionID is empty until the customer pays.
+// SubscriptionID is empty until the customer pays. Environment is the Paddle
+// environment that issued the transaction and subscription IDs.
 type BillingCheckout struct {
 	ID             string      `gorm:"primaryKey"`
 	UserEmail      string      `gorm:"not null;index"`
+	Environment    string      `gorm:"not null"`
 	Plan           BillingPlan `gorm:"not null;index"`
 	PriceID        string      `gorm:"not null"`
 	TransactionID  string      `gorm:"not null;uniqueIndex"`

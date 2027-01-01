@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -44,6 +46,7 @@ type trafficReportHarness struct {
 }
 
 type recordingTrafficReportEmailSender struct {
+	mutex             sync.Mutex
 	calls             []trafficReportEmailCall
 	err               error
 	errorsByRecipient map[string]error
@@ -56,6 +59,8 @@ type trafficReportEmailCall struct {
 }
 
 func (sender *recordingTrafficReportEmailSender) SendEmail(_ context.Context, recipient string, subject string, message string) error {
+	sender.mutex.Lock()
+	defer sender.mutex.Unlock()
 	sender.calls = append(sender.calls, trafficReportEmailCall{recipient: recipient, subject: subject, message: message})
 	if sendErr, exists := sender.errorsByRecipient[recipient]; exists {
 		return sendErr
@@ -771,6 +776,49 @@ func TestTrafficReportSchedulerSendsDueSchedule(testingT *testing.T) {
 	require.Empty(testingT, stored.LastError)
 	require.False(testingT, stored.LastSentAt.IsZero())
 	require.True(testingT, stored.NextSendAt.After(time.Now().UTC()))
+}
+
+func TestTrafficReportSchedulerSendsEveryDueScheduleInOneScan(testingT *testing.T) {
+	const dueScheduleCount = 5
+	harness := buildTrafficReportHarness(testingT, true)
+	var expectedRecipients []string
+	for siteNumber := 1; siteNumber <= dueScheduleCount; siteNumber++ {
+		site := model.Site{
+			ID:            fmt.Sprintf("%s-%d", testTrafficReportSiteID, siteNumber),
+			Name:          testTrafficReportSiteName,
+			AllowedOrigin: fmt.Sprintf("https://traffic-report-%d.example.com", siteNumber),
+			OwnerEmail:    testTrafficReportOwnerEmail,
+			CreatorEmail:  testTrafficReportOwnerEmail,
+		}
+		require.NoError(testingT, harness.database.Create(&site).Error)
+		recipient := fmt.Sprintf("reports-%d@example.com", siteNumber)
+		schedule, scheduleErr := model.NewTrafficReportSchedule(model.TrafficReportScheduleInput{
+			SiteID:         site.ID,
+			Enabled:        true,
+			Frequency:      model.TrafficReportFrequencyDaily,
+			RecipientEmail: recipient,
+			Timezone:       model.DefaultTrafficReportTimezone,
+			SendHour:       9,
+			SendMinute:     0,
+			Weekday:        model.DefaultTrafficReportWeekday,
+			MonthDay:       model.DefaultTrafficReportMonthDay,
+			ReferenceTime:  time.Now().UTC().Add(-48 * time.Hour),
+		})
+		require.NoError(testingT, scheduleErr)
+		schedule.NextSendAt = time.Now().UTC().Add(-time.Hour)
+		require.NoError(testingT, harness.database.Create(&schedule).Error)
+		expectedRecipients = append(expectedRecipients, recipient)
+	}
+
+	trafficScheduler, schedulerErr := NewTrafficReportScheduler(harness.database, zap.NewNop(), harness.stats, harness.emailSender, time.Hour, 5)
+	require.NoError(testingT, schedulerErr)
+	trafficScheduler.RunOnce(context.Background())
+
+	var recipients []string
+	for _, call := range harness.emailSender.calls {
+		recipients = append(recipients, call.recipient)
+	}
+	require.ElementsMatch(testingT, expectedRecipients, recipients)
 }
 
 func TestTrafficReportSchedulerRecordsSendFailure(testingT *testing.T) {
