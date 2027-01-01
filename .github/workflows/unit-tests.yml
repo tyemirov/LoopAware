@@ -19,7 +19,8 @@ env:
 
 jobs:
   unit-tests:
-    name: Unit tests
+    # The protected master branch requires this check name.
+    name: test
     runs-on: ubuntu-latest
 
     steps:

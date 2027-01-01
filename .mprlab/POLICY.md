@@ -308,5 +308,5 @@ Preserve those contracts during shared-governance updates. Apply current agent p
 
 `make ci` is the complete gate. `make test` runs the Go suite and the mobile unit suites. `make test-integration` and `make test-integration-all` are complete integration suites.
 Use `LOOPAWARE_TEST_SUITE` or a focused `make test-integration-*` target to select the affected integration tests.
-`.github/workflows/ci.yml` still runs the complete gate for pull requests and pushes to `master`. On December 24, 2026, the operator deferred its removal. Governor reports this workflow as one error.
+`.github/workflows/unit-tests.yml` reports the required `test` status on pull requests and pushes to `master`. Run `make github-workflow-check` to verify that GitHub Actions runs only the unit suite.
 For read-only audits, use source inspection. For documentation-only changes, run the applicable document and repository checks. For changes confined to `.mprlab/`, run the Governor consistency check and `git diff --check`, and review changed prose.

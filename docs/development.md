@@ -5,8 +5,8 @@
 ## Prerequisites
 
 Install Go 1.27, Docker with Compose, Node.js 24 or later, npm, Python 3, and `uv`.
-Full `make ci` also requires the installed `fwd` runtime.
-See [deployment policy checks](npm-publication.md#deployment-policy-checks) for the selected Gateway version and local requirements.
+The complete CI gate also requires the installed `fwd` runtime.
+See [deployment policy checks](npm-publication.md#deployment-policy-checks) for the local Gateway requirements.
 The test runner requires a local Docker endpoint and installs the locked browser test dependencies.
 Native build prerequisites are in the [deployment guide](deployment.md).
 
@@ -29,6 +29,11 @@ Run `LOOPAWARE_TEST_SUITE=test:traffic-api make test-integration` for site acces
 
 `make test` runs the Go suite and the mobile unit suites. It needs no secrets, Docker, or live services.
 GitHub runs this target for each pull request and each push to `master` in the `Unit tests` workflow.
+The job reports the required `test` status directly. Run `make github-workflow-check` to verify the workflow and its failure cases.
+
+Reserve full CI and the complete integration suite for authorized delivery.
+The [current deployment configuration](deployment.md#gateway-execution) disables the CI stage.
+During development, select the affected integration tests by name as shown above.
 
 `make test-integration` runs the Playwright integration suite against `tests/docker-compose.yml`, with test-owned env fixtures under
 `tests/configs/`. That stack builds the API image, serves `web/` via gHTTP, and exercises both UI and `/api/*` flows.

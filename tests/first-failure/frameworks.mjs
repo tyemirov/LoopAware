@@ -64,22 +64,24 @@ test('later-body',async({page})=>{await page.goto(${JSON.stringify(origin+'/late
   }
 }
 
-/** Qualify matrix rejection through the actual repository audit CLI. */
-export async function matrixFirstFailure({ repository, owner, invoke, results }) {
-  const root = join(owner, 'matrix');
+/** Verify the required job reports the result of the unit suite. */
+export async function workflowFirstFailure({ repository, owner, invoke, results }) {
+  const root = join(owner, 'workflow');
   for (const directory of ['scripts', '.github/workflows']) await mkdir(join(root, directory), { recursive: true });
+  const workflow = '.github/workflows/unit-tests.yml';
   for (const name of ['scripts/audit-github-workflow.py', '.github/dependabot.yml', 'Makefile']) {
     await writeFile(join(root, name), await readFile(join(repository, name), 'utf8'));
   }
-  const original = await readFile(join(repository, '.github/workflows/ci.yml'), 'utf8');
-  const selected = join(root, '.github/workflows/ci.yml');
+  const original = await readFile(join(repository, workflow), 'utf8');
+  const masked = original.replace('run: make test', 'continue-on-error: true\n        run: make test');
+  assert.notEqual(masked, original);
   for (const [name, source, accepted] of [
-    ['disabled matrix fail-fast', original.replace(/^(      fail-fast:) (true|false)$/m, '$1 false'), false],
-    ['comment cannot replace matrix field', original.replace(/^(      fail-fast:) (true|false)$/m, '$1 false') + '\n# fail-fast: true\n', false],
-    ['enabled matrix fail-fast', original.replace(/^(      fail-fast:) (true|false)$/m, '$1 true'), true],
+    ['unit failures ignored', masked, false],
+    ['comment cannot restore failure propagation', masked + '\n# continue-on-error: false\n', false],
+    ['unit failures propagate', original, true],
   ]) {
-    await writeFile(selected, source);
-    const result = await invoke(['scripts/audit-github-workflow.py'], root, 'python3');
+    await writeFile(join(root, workflow), source);
+    const result = await invoke(['run', '--script', 'scripts/audit-github-workflow.py'], root, 'uv');
     process.stdout.write(result.output);
     assert.equal(result.code === 0, accepted, name);
     if (!accepted) assert.match(result.output, /github_workflow_audit_failed:/);

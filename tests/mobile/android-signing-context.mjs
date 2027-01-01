@@ -14,12 +14,6 @@ function writeInstallationFixture(application) {
   write(join(application, '.mprlab/deploy/resources.yml'), JSON.stringify(originalManifest));
   write(join(application, selected.environment.source), selected.environment.private_inputs.map(input => `${input.variable}=synthetic-runtime-installation-input`).join('\n') + '\n');
 }
-if (process.argv[2] === '--write-installation-fixture') {
-  const application = process.argv[3];
-  assert.ok(application, 'Select an installation fixture directory.');
-  writeInstallationFixture(application);
-  process.exit(0);
-}
 const generated = readFileSync(join(root, 'mobile/prepared/android/app/build.gradle'), 'utf8');
 const signingBody = /signingConfigs \{\s*release \{([\s\S]*?)\n        \}/.exec(generated)?.[1];
 assert.ok(signingBody, 'Generated release signing configuration is required.');
