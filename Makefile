@@ -285,7 +285,7 @@ test-traffic-identity:
 
 .PHONY: test-traffic-recovery
 test-traffic-recovery:
-	go run ./tools/testmonitor -- ./internal/storage ./internal/api ./internal/notifications ./cmd/server -race -run '^Test(Traffic|Visit|UniqueTraffic|SevenDayTraffic|CollectVisit|ListSites|StorageAlert|HealthReadiness|DatabaseSiteStatisticsProvider|Portfolio|MixedPortfolio|Aggregate|OpenDatabase|OpenSQLiteDatabase|AutoMigrate|BackfillSiteCreatorEmails|SubscriberUniqueEmailPerSiteAudience|SendEmail|Pinguin|SiteTeam|SiteFavicon)' -count=1
+	go run ./tools/testmonitor -- ./internal/storage ./internal/api ./internal/notifications ./cmd/server -race -run '^Test(ServerRetainsOnlyCurrentAggregateCounts|Traffic|Visit|UniqueTraffic|SevenDayTraffic|CollectVisit|ListSites|StorageAlert|HealthReadiness|DatabaseSiteStatisticsProvider|Portfolio|MixedPortfolio|Aggregate|OpenDatabase|OpenSQLiteDatabase|AutoMigrate|BackfillSiteCreatorEmails|SubscriberUniqueEmailPerSiteAudience|SendEmail|Pinguin|SiteTeam|SiteFavicon)' -count=1
 
 .PHONY: test-portfolio-visible
 test-portfolio-visible:

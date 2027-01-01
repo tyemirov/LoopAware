@@ -3953,6 +3953,11 @@ Pull request delivery remains separate.
 
   Resolution: The API returns a noncacheable 503 for unavailable storage. The dashboard distinguishes failures from zero counts, ignores obsolete responses and reloads on reconnection. Race checks and focused API, dashboard and collection tests passed with real services and injected failures.
   Changed files: the site, access, statistics, visit, portfolio and traffic handlers and tests under internal/api, web/app/index.html, tests/specs/dashboard-traffic.spec.js, tests/package.json, docs/api.md, docs/dashboard.md and docs/deployment.md.
+- [x] [B341] {B340} Exercise server panic recovery at the aggregate visit write.
+  The server test injected a panic through the retired raw statement callback. The new ORM write returned 204, so the test no longer exercised recovery. Inject at the aggregate create callback, preserve the 500 and privacy assertions, verify rollback and include this case in traffic recovery checks.
+
+  Resolution: The server test injects a panic after the aggregate write and verifies a private error response, rollback to four requests and a successful fifth request. The original check failed with 204. The corrected check passed with CGO_ENABLED=0 and under the race detector. Go lint passed.
+  Changed files: cmd/server/aggregate_analytics_test.go and Makefile.
 
 
 ## Improvements
