@@ -88,7 +88,9 @@ func (h *PublicHandlers) CollectVisit(context *gin.Context) {
 	rawURL := strings.TrimSpace(context.Query(visitQueryURL))
 	allowedOrigins := mergedAllowedOrigins(site.AllowedOrigin, site.TrafficAllowedOrigins)
 	if !isOriginAllowed(allowedOrigins, originHeader, refererHeader, rawURL) {
-		recordBlockedOrigin(context, h.database, h.logger, site.ID, model.SiteCollectorTraffic, originHeader, refererHeader, rawURL)
+		if !isTrafficTestVisit(queryReferrer) {
+			h.blockedOrigins.record(context, site.ID, model.SiteCollectorTraffic, originHeader, refererHeader, rawURL)
+		}
 		context.String(http.StatusForbidden, "/* origin_forbidden */")
 		return
 	}

@@ -2077,6 +2077,8 @@
         var autoSavePending = false;
         var autoSaveInFlight = false;
         var autoSaveCandidate = null;
+        // Addresses that the operator allowed from the blocked list and that no save has confirmed or refused.
+        var unsavedAllowedOrigins = [];
         var saveModeManual = 'manual';
         var saveModeAuto = 'auto';
         var autoSavePendingMode = saveModeAuto;
@@ -3033,6 +3035,15 @@
         }
         // A domain without a protocol, such as myblog.com or myblog.com:8443.
         var bareDomainPattern = /^(?:[^\s.:\/?#@]+\.)+[^\s\d.:\/?#@][^\s.:\/?#@]*(?::\d+)?\/?$/;
+        // Returns the origin that browsers send, without a default port and with an encoded international domain.
+        function originFromBareDomain(bareDomain) {
+          var address = 'https://' + bareDomain;
+          try {
+            return new URL(address).origin;
+          } catch (error) {
+            return address;
+          }
+        }
         function splitAllowedOrigins(value) {
           if (!value) {
             return [];
@@ -3044,7 +3055,7 @@
           return normalizedValue.split(/[,;\s]+/).filter(function(part) {
             return Boolean(part);
           }).map(function(part) {
-            return bareDomainPattern.test(part) ? 'https://' + part : part;
+            return bareDomainPattern.test(part) ? originFromBareDomain(part) : part;
           });
         }
         function primaryAllowedOrigin(value) {
@@ -8636,8 +8647,10 @@
               allowButton.textContent = 'Allow';
               allowButton.setAttribute('aria-label', 'Allow ' + record.origin);
               allowButton.addEventListener('click', function() {
+                unsavedAllowedOrigins.push({ siteId: state.selectedSiteId, origin: record.origin });
                 editSiteOriginInput.value = normalizeAllowedOriginsList(editSiteOriginInput.value + ' ' + record.origin);
-                submitSite();
+                // An automatic save keeps the form, so a second address allowed during this save is not lost.
+                requestSiteSave(buildSiteSaveCandidate(), saveModeAuto);
               });
               item.append(allowButton);
             }
@@ -9563,21 +9576,22 @@
         if (payload.name !== (site.name || '')) {
           return true;
         }
-        if (payload.allowed_origin !== normalizeAllowedOriginsList(site.allowed_origin || '')) {
+        // Compare with the stored text, so that a stored bare domain is saved with its protocol.
+        if (payload.allowed_origin !== (site.allowed_origin || '')) {
           return true;
         }
         if (normalizedOwnerEmail !== (site.owner_email || '')) {
           return true;
         }
-        var existingSubscribeOrigins = normalizeAllowedOriginsList(site.subscribe_allowed_origins || '');
+        var existingSubscribeOrigins = site.subscribe_allowed_origins || '';
         if (payload.subscribe_allowed_origins !== existingSubscribeOrigins) {
           return true;
         }
-        var existingWidgetOrigins = normalizeAllowedOriginsList(site.widget_allowed_origins || '');
+        var existingWidgetOrigins = site.widget_allowed_origins || '';
         if (payload.widget_allowed_origins !== existingWidgetOrigins) {
           return true;
         }
-        var existingTrafficOrigins = normalizeAllowedOriginsList(site.traffic_allowed_origins || '');
+        var existingTrafficOrigins = site.traffic_allowed_origins || '';
         if (payload.traffic_allowed_origins !== existingTrafficOrigins) {
           return true;
         }
@@ -9754,6 +9768,17 @@
         scheduleAutoSave();
       }
 
+      // Removes the addresses that the save sent from the unsaved Allow clicks, and returns them.
+      function takeSentAllowedOrigins(candidate) {
+        var sentOrigins = splitAllowedOrigins(candidate.payload.allowed_origin);
+        var wasSent = function(entry) {
+          return entry.siteId === candidate.siteId && sentOrigins.includes(entry.origin);
+        };
+        var takenOrigins = unsavedAllowedOrigins.filter(wasSent).map(function(entry) { return entry.origin; });
+        unsavedAllowedOrigins = unsavedAllowedOrigins.filter(function(entry) { return !wasSent(entry); });
+        return takenOrigins;
+      }
+
       function updateSite(candidate, saveMode) {
         var endpoint = apiSiteUpdatePrefix + candidate.siteId;
         fetchJSON(endpoint, {
@@ -9763,6 +9788,7 @@
           },
           body: JSON.stringify(candidate.payload)
         }).then(function(payload) {
+          takeSentAllowedOrigins(candidate);
           var shouldKeepValidationFeedback = saveMode === saveModeAuto && !isSiteFormValidForAutosave();
           var index = state.sites.findIndex(function(item) { return item.id === payload.id; });
           var originsChanged = index >= 0 && (state.sites[index].allowed_origin !== payload.allowed_origin ||
@@ -9789,6 +9815,18 @@
           }
           finalizeAutoSave();
         }).catch(function(error) {
+          // A refused address must not stay in the form, because every later save would send it again.
+          var refusedOrigins = takeSentAllowedOrigins(candidate);
+          if (refusedOrigins.length > 0 && candidate.siteId === state.selectedSiteId) {
+            editSiteOriginInput.value = splitAllowedOrigins(editSiteOriginInput.value).filter(function(origin) {
+              return !refusedOrigins.includes(origin);
+            }).join(' ');
+            // A waiting save still contains the refused address. Save the other edits from the corrected form.
+            clearTimeout(autoSaveTimerId);
+            autoSaveTimerId = null;
+            autoSaveCandidate = null;
+            autoSavePending = true;
+          }
           setFormStatus(error.message || buttonLabels.save_failed || '', formStatusDangerClass);
           finalizeAutoSave();
         });

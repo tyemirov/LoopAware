@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -65,6 +67,16 @@ func (harness installHarness) send(method string, path string, body any, origin 
 	require.Equal(harness.testingT, expectedStatus, recorder.Code, recorder.Body.String())
 }
 
+func (harness installHarness) reject(origin string, clientIP string) {
+	harness.testingT.Helper()
+	request := httptest.NewRequest(http.MethodGet, "/public/widget-config?site_id="+harness.site.ID, nil)
+	request.Header.Set("Origin", origin)
+	request.RemoteAddr = clientIP + ":1234"
+	recorder := httptest.NewRecorder()
+	harness.router.ServeHTTP(recorder, request)
+	require.Equal(harness.testingT, http.StatusForbidden, recorder.Code, recorder.Body.String())
+}
+
 func (harness installHarness) manage(method string, path string, body any, expectedStatus int) []byte {
 	harness.testingT.Helper()
 	recorder := performJSONRequest(harness.testingT, harness.router, method, "/api/sites/"+harness.site.ID+path, body, map[string]string{installEmailHeader: installOwnerEmail})
@@ -121,6 +133,88 @@ func TestInstallStatusReportsTheLastAcceptedEventOfEachCollector(testingT *testi
 	}
 }
 
+func TestInstallStatusIgnoresTheTrafficTestPage(testingT *testing.T) {
+	harness := newInstallHarness(testingT)
+	sampleVisitPath := func(pageOrigin string) string {
+		query := url.Values{"site_id": {harness.site.ID}, "url": {pageOrigin + "/post"}, "referrer": {"https://loopaware.example/app/traffic-test?site_id=" + harness.site.ID}}
+		return "/public/visits?" + query.Encode()
+	}
+	for range 20 {
+		harness.send(http.MethodGet, sampleVisitPath(installSiteOrigin), nil, "", http.StatusOK)
+	}
+	harness.send(http.MethodGet, sampleVisitPath(installBlockedOrigin), nil, "", http.StatusForbidden)
+
+	status := harness.status()
+	require.Zero(testingT, status.Collectors[2].LastAcceptedAt)
+	require.Empty(testingT, status.BlockedOrigins)
+
+	lastHour := time.Now().UTC().Add(-time.Hour)
+	require.NoError(testingT, harness.database.Create(&model.SiteVisit{ID: "installed-pixel", SiteID: harness.site.ID, URL: installSiteOrigin + "/post", OccurredAt: lastHour}).Error)
+	require.Equal(testingT, lastHour.Unix(), harness.status().Collectors[2].LastAcceptedAt, "sample visits do not hide an older visit")
+}
+
+func TestInstallStatusReportsARepeatedSubscription(testingT *testing.T) {
+	harness := newInstallHarness(testingT)
+	subscription := map[string]any{"site_id": harness.site.ID, "email": "reader@example.com", "source_url": installSiteOrigin + "/post"}
+	harness.send(http.MethodPost, "/public/subscriptions", subscription, installSiteOrigin, http.StatusOK)
+	lastMonth := time.Now().UTC().Add(-30 * 24 * time.Hour)
+	require.NoError(testingT, harness.database.Model(&model.Subscriber{}).Where(map[string]any{"site_id": harness.site.ID}).Updates(map[string]any{
+		"status": model.SubscriberStatusUnsubscribed, "created_at": lastMonth, "consent_at": lastMonth,
+	}).Error)
+	require.Equal(testingT, lastMonth.Unix(), harness.status().Collectors[1].LastAcceptedAt)
+
+	startedAt := time.Now().Unix()
+	harness.send(http.MethodPost, "/public/subscriptions", subscription, installSiteOrigin, http.StatusOK)
+	require.GreaterOrEqual(testingT, harness.status().Collectors[1].LastAcceptedAt, startedAt)
+}
+
+func TestInstallStatusReportsErrorsOfServerClients(testingT *testing.T) {
+	for _, testCase := range []struct {
+		name           string
+		request        map[string]any
+		expectedOrigin string
+	}{
+		{name: "no request"},
+		{name: "relative address", request: map[string]any{"url": "/orders"}},
+		{name: "structured address", request: map[string]any{"url": map[string]any{"path": "/orders"}}},
+		{name: "address of another host", request: map[string]any{"url": "https://api.myblog.example/orders"}, expectedOrigin: "https://api.myblog.example"},
+	} {
+		testingT.Run(testCase.name, func(testingT *testing.T) {
+			harness := newInstallHarness(testingT)
+			sentryHandlers := api.NewSentryHandlers(harness.database, zap.NewNop(), nil, testWidgetBaseURL)
+			harness.router.POST("/sentry/errors", sentryHandlers.CaptureError)
+			harness.router.POST("/sentry/token/:id", func(context *gin.Context) {
+				require.NoError(testingT, api.SetCurrentUser(context, &api.CurrentUser{Email: installOwnerEmail, Role: api.RoleUser}))
+			}, sentryHandlers.RotateToken)
+			rotated := performJSONRequest(testingT, harness.router, http.MethodPost, "/sentry/token/"+harness.site.ID, nil, nil)
+			var token struct {
+				IngestToken string `json:"ingest_token"`
+			}
+			require.NoError(testingT, json.Unmarshal(rotated.Body.Bytes(), &token))
+
+			event := harness.errorBody("")
+			event["platform"] = "go"
+			event["timestamp"] = "2020-01-01T00:00:00Z"
+			event["request"] = testCase.request
+			startedAt := time.Now().Unix()
+			captured := performJSONRequest(testingT, harness.router, http.MethodPost, "/sentry/errors", event, map[string]string{"Authorization": "Bearer " + token.IngestToken})
+			require.Equal(testingT, http.StatusOK, captured.Code, captured.Body.String())
+
+			sentry := harness.status().Collectors[3]
+			require.GreaterOrEqual(testingT, sentry.LastAcceptedAt, startedAt, "the client clock does not set the time")
+			require.Equal(testingT, testCase.expectedOrigin, sentry.Origin)
+		})
+	}
+}
+
+func TestInstallStatusOmitsOriginsThatCannotBeAllowed(testingT *testing.T) {
+	harness := newInstallHarness(testingT)
+	for _, origin := range []string{"https://www.myblog.example,attacker.example", "https://www.myblog.example;attacker.example", "https://www.myblog.example%C2%A0attacker.example", "chrome-extension://abcdef"} {
+		harness.send(http.MethodGet, "/public/widget-config?site_id="+harness.site.ID, nil, origin, http.StatusForbidden)
+	}
+	require.Empty(testingT, harness.status().BlockedOrigins)
+}
+
 func TestInstallStatusReportsTheDateOfDailyCounts(testingT *testing.T) {
 	harness := newInstallHarness(testingT)
 	require.NoError(testingT, harness.database.Model(&harness.site).Update("traffic_profile", model.TrafficProfileAggregate).Error)
@@ -167,7 +261,7 @@ func TestInstallStatusBoundsTheStoredOrigins(testingT *testing.T) {
 		return stored
 	}
 	for number := 1; number <= 25; number++ {
-		harness.send(http.MethodGet, "/public/widget-config?site_id="+harness.site.ID, nil, fmt.Sprintf("https://site%d.example", number), http.StatusForbidden)
+		harness.reject(fmt.Sprintf("https://site%d.example", number), fmt.Sprintf("198.51.100.%d", number))
 	}
 	stored := rejected()
 	require.Len(testingT, stored, 20)
@@ -187,6 +281,23 @@ func TestInstallStatusBoundsTheStoredOrigins(testingT *testing.T) {
 
 	harness.manage(http.MethodDelete, "", nil, http.StatusNoContent)
 	require.Empty(testingT, rejected())
+}
+
+func TestInstallStatusSlowsNewOriginsOfOneClient(testingT *testing.T) {
+	harness := newInstallHarness(testingT)
+	harness.reject(installBlockedOrigin, "198.51.100.1")
+	for number := 1; number <= 25; number++ {
+		harness.reject(fmt.Sprintf("https://junk%d.example", number), "198.51.100.1")
+	}
+	harness.reject("https://staging.myblog.example", "198.51.100.2")
+
+	var origins []string
+	for _, blocked := range harness.status().BlockedOrigins {
+		origins = append(origins, blocked.Origin)
+	}
+	require.Less(testingT, len(origins), 8, "the waits of 25 new origins take hours")
+	require.Contains(testingT, origins, installBlockedOrigin)
+	require.Contains(testingT, origins, "https://staging.myblog.example", "another client does not wait")
 }
 
 func TestInstallStatusRequiresAccessToTheSite(testingT *testing.T) {

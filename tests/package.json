@@ -6,6 +6,7 @@
     "test": "playwright test -c playwright.ui.config.js",
     "test:headed": "playwright test -c playwright.ui.config.js --headed",
     "test:ui": "playwright test -c playwright.ui.config.js --ui",
+    "test:install-status": "playwright test -c playwright.ui.config.js specs/dashboard-install-status.spec.js specs/dashboard-allowed-origins.spec.js",
     "test:site-actions": "playwright test -c playwright.ui.config.js specs/dashboard-site-actions.spec.js",
     "test:dashboard": "playwright test -c playwright.ui.config.js specs/dashboard-layout.spec.js specs/dashboard-site-actions.spec.js specs/dashboard-report-trend.spec.js specs/dashboard-aggregate.spec.js specs/dashboard-traffic.spec.js",
     "test:dashboard-labels": "playwright test -c playwright.ui.config.js specs/dashboard-labels.spec.js",

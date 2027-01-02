@@ -137,10 +137,38 @@ for (const originType of originTypes) {
     await openSite(page, originType.name);
     await page.locator(`input[${originType.placeholderAttribute}]`).fill('bare.example.com');
     await page.locator(`button[${originType.addButtonAttribute}]`).click();
-    await expect(page.locator('#site-status')).toContainText('Site updated');
     await expect(page.locator(`input[${originType.dataAttribute}]`).first()).toHaveValue('https://bare.example.com');
+    await expect
+      .poll(async () => {
+        const updated = await loadSite();
+        return String(updated[originType.apiField] || '');
+      })
+      .toBe('https://bare.example.com');
+  });
+
+  test(`${originType.name} allowed origins store a bare domain as browsers send it`, async ({ page }) => {
+    await openSite(page, originType.name);
+    await page.locator(`input[${originType.placeholderAttribute}]`).fill('m\u00fcnchen.example.com shop.example.com:443');
+    await page.locator(`button[${originType.addButtonAttribute}]`).click();
+    await expect
+      .poll(async () => {
+        const updated = await loadSite();
+        return String(updated[originType.apiField] || '');
+      })
+      .toBe('https://xn--mnchen-3ya.example.com https://shop.example.com');
+  });
+
+  test(`${originType.name} allowed origins save a stored bare domain with its protocol`, async ({ page }) => {
+    await updateSite(config, buildAdminCookie(), site.id, { [originType.apiField]: 'stored.example.com' });
+    await openSite(page, originType.name);
+    const storedInput = page.locator(`input[${originType.dataAttribute}]`).first();
+    await expect(storedInput).toHaveValue('https://stored.example.com');
+    await storedInput.press('End');
+    await storedInput.press('/');
+    await storedInput.press('Backspace');
+    await expect(page.locator('#site-status')).toContainText('Site updated');
     const updated = await loadSite();
-    expect(String(updated[originType.apiField] || '')).toBe('https://bare.example.com');
+    expect(String(updated[originType.apiField] || '')).toBe('https://stored.example.com');
   });
 
   test(`${originType.name} allowed origins invalid blocks save`, async ({ page }) => {

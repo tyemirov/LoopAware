@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -24,6 +26,8 @@ const (
 	blockedOriginWindow          = 30 * 24 * time.Hour
 	// installEventScanLimit bounds the search for an event from an allowed origin.
 	installEventScanLimit = 20
+	// trafficTestPagePath is the dashboard page that records sample visits.
+	trafficTestPagePath = "/app/traffic-test"
 )
 
 type installStatusResponse struct {
@@ -53,21 +57,32 @@ type acceptedEvent struct {
 	address    string
 }
 
-// recordBlockedOrigin remembers an origin that a collector rejected, for the
-// install status of the site. A storage failure does not change the response.
-func recordBlockedOrigin(context *gin.Context, database *gorm.DB, logger *zap.Logger, siteID string, collector model.SiteCollector, addresses ...string) {
+// blockedOriginRecorder stores the origins that the collectors of a site reject.
+type blockedOriginRecorder struct {
+	database *gorm.DB
+	logger   *zap.Logger
+	backoff  *blockedOriginBackoff
+}
+
+func newBlockedOriginRecorder(database *gorm.DB, logger *zap.Logger) *blockedOriginRecorder {
+	return &blockedOriginRecorder{database: database, logger: logger, backoff: newBlockedOriginBackoff()}
+}
+
+// record remembers an origin that a collector rejected, for the install status
+// of the site. A storage failure does not change the response.
+func (recorder *blockedOriginRecorder) record(context *gin.Context, siteID string, collector model.SiteCollector, addresses ...string) {
 	origin := ""
 	for _, address := range addresses {
 		if origin = normalizeOriginValue(address); origin != "" {
 			break
 		}
 	}
-	if origin == "" || len(origin) > blockedOriginMaxLength {
+	if len(origin) > blockedOriginMaxLength || !isAllowableOrigin(origin) {
 		return
 	}
 	now := time.Now().UTC()
 	blocked := model.SiteBlockedOrigin{SiteID: siteID, Collector: collector, Origin: origin, LastRejectedAt: now}
-	err := database.WithContext(context.Request.Context()).Transaction(func(transaction *gorm.DB) error {
+	err := recorder.database.WithContext(context.Request.Context()).Transaction(func(transaction *gorm.DB) error {
 		var stored []model.SiteBlockedOrigin
 		if err := transaction.Where(map[string]any{"site_id": siteID}).Order("last_rejected_at desc").Find(&stored).Error; err != nil {
 			return err
@@ -82,6 +97,9 @@ func recordBlockedOrigin(context *gin.Context, database *gorm.DB, logger *zap.Lo
 			}
 			known = true
 		}
+		if !known && !recorder.backoff.admit(blockedOriginClientName(siteID, context.ClientIP()), origin, now) {
+			return nil
+		}
 		if !known && len(stored) >= blockedOriginLimit {
 			for _, expired := range stored[blockedOriginLimit-1:] {
 				if err := transaction.Delete(&expired).Error; err != nil {
@@ -91,9 +109,25 @@ func recordBlockedOrigin(context *gin.Context, database *gorm.DB, logger *zap.Lo
 		}
 		return transaction.Clauses(clause.OnConflict{UpdateAll: true}).Create(&blocked).Error
 	})
-	if err != nil && logger != nil {
-		logger.Warn("record_blocked_origin_failed", zap.String("site_id", siteID), zap.Error(err))
+	if err != nil && recorder.logger != nil {
+		recorder.logger.Warn("record_blocked_origin_failed", zap.String("site_id", siteID), zap.Error(err))
 	}
+}
+
+// isAllowableOrigin reports whether an operator can add the origin to the
+// allowed origins. A list separator in the host, including Unicode whitespace,
+// would add other origins. Browsers send only printable ASCII origins.
+func isAllowableOrigin(origin string) bool {
+	return (strings.HasPrefix(origin, urlSchemeHTTP+"://") || strings.HasPrefix(origin, urlSchemeHTTPS+"://")) && !strings.ContainsFunc(origin, func(character rune) bool {
+		return character <= ' ' || character > '~' || character == ',' || character == ';'
+	})
+}
+
+// isTrafficTestVisit reports whether the dashboard test page sent the visit. The
+// page sends its own address as the referrer and the address of the site as the URL.
+func isTrafficTestVisit(referrer string) bool {
+	parsedReferrer, err := url.Parse(referrer)
+	return err == nil && strings.TrimSuffix(parsedReferrer.Path, "/") == trafficTestPagePath
 }
 
 // InstallStatus reports the last accepted event of each collector and the
@@ -121,8 +155,8 @@ func buildInstallStatus(database *gorm.DB, site model.Site) (installStatusRespon
 	// Dashboard tests and mobile apps save feedback without a page address.
 	err := errors.Join(
 		siteRecords.Select("source_url", "created_at").Where(map[string]any{"source_kind": model.FeedbackSourceWebWidget}).Not(map[string]any{"source_url": ""}).Order("created_at desc").Find(&feedback).Error,
-		siteRecords.Select("source_url", "created_at").Order("created_at desc").Find(&subscribers).Error,
-		siteRecords.Select("request", "received_at").Order("received_at desc").Find(&occurrences).Error,
+		siteRecords.Select("source_url", "consent_at").Order("consent_at desc").Find(&subscribers).Error,
+		siteRecords.Select("request", "created_at").Order("created_at desc").Limit(1).Find(&occurrences).Error,
 		database.Where(map[string]any{"site_id": site.ID}).Order("last_rejected_at desc").Find(&blocked).Error,
 	)
 	if err != nil {
@@ -135,24 +169,22 @@ func buildInstallStatus(database *gorm.DB, site model.Site) (installStatusRespon
 	}
 	subscriberEvents := make([]acceptedEvent, 0, len(subscribers))
 	for _, subscriber := range subscribers {
-		subscriberEvents = append(subscriberEvents, acceptedEvent{receivedAt: subscriber.CreatedAt, address: subscriber.SourceURL})
+		// A repeated subscription renews the consent time of the stored subscriber.
+		subscriberEvents = append(subscriberEvents, acceptedEvent{receivedAt: subscriber.ConsentAt, address: subscriber.SourceURL})
 	}
 	sentryStatus := collectorStatusRecord{Collector: model.SiteCollectorSentry}
+	// Each stored error passed the origin or token check. A server client can send
+	// any request fields, and ReceivedAt holds the time that the client reported.
 	for _, occurrence := range occurrences {
-		var request struct {
-			URL string `json:"url"`
-		}
+		var request map[string]any
 		if occurrence.Request != "" {
 			if err := json.Unmarshal([]byte(occurrence.Request), &request); err != nil {
 				return installStatusResponse{}, err
 			}
 		}
-		// A server client authenticates with a token and can omit the address.
-		if request.URL == "" || isOriginAllowed(site.AllowedOrigin, "", "", request.URL) {
-			sentryStatus.LastAcceptedAt = occurrence.ReceivedAt.Unix()
-			sentryStatus.Origin = normalizeOriginValue(request.URL)
-			break
-		}
+		address, _ := request["url"].(string)
+		sentryStatus.LastAcceptedAt = occurrence.CreatedAt.Unix()
+		sentryStatus.Origin = normalizeOriginValue(address)
 	}
 	trafficStatus, err := trafficInstallStatus(siteRecords, site)
 	if err != nil {
@@ -182,8 +214,10 @@ func trafficInstallStatus(siteRecords *gorm.DB, site model.Site) (collectorStatu
 		}
 		return status, nil
 	}
+	// The query excludes sample visits, so that they do not fill the scan limit.
+	sampleVisits := clause.Not(clause.Like{Column: clause.Column{Name: "referrer"}, Value: "%" + trafficTestPagePath + "%"})
 	var visits []model.SiteVisit
-	if err := siteRecords.Select("url", "occurred_at").Where(map[string]any{"is_bot": false}).Order("occurred_at desc").Find(&visits).Error; err != nil {
+	if err := siteRecords.Select("url", "occurred_at").Where(map[string]any{"is_bot": false}).Where(sampleVisits).Order("occurred_at desc").Find(&visits).Error; err != nil {
 		return collectorStatusRecord{}, err
 	}
 	events := make([]acceptedEvent, 0, len(visits))
@@ -194,7 +228,7 @@ func trafficInstallStatus(siteRecords *gorm.DB, site model.Site) (collectorStatu
 }
 
 // collectorStatus uses the newest event from an allowed origin, because the
-// dashboard test pages send events from the LoopAware origin.
+// subscribe test page sends events from the LoopAware origin.
 func collectorStatus(site model.Site, collector model.SiteCollector, events []acceptedEvent) collectorStatusRecord {
 	status := collectorStatusRecord{Collector: collector}
 	for _, event := range events {
