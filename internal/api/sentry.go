@@ -221,6 +221,7 @@ func (handlers *SentryHandlers) CaptureBrowserError(context *gin.Context) {
 	originHeader := strings.TrimSpace(context.GetHeader("Origin"))
 	refererHeader := strings.TrimSpace(context.GetHeader("Referer"))
 	if !isOriginAllowed(site.AllowedOrigin, originHeader, refererHeader, "") {
+		recordBlockedOrigin(context, handlers.database, handlers.logger, site.ID, model.SiteCollectorSentry, originHeader, refererHeader)
 		context.JSON(http.StatusForbidden, gin.H{jsonKeyError: errorValueOriginForbidden})
 		return
 	}

@@ -119,6 +119,7 @@ func registerBackendRoutes(
 	apiGroup.GET(apiRouteSiteFavicon, siteHandlers.SiteFavicon)
 	apiGroup.GET(apiRouteSiteFaviconEvents, siteHandlers.StreamFaviconUpdates)
 	apiGroup.GET(apiRouteSiteFeedbackEvents, siteHandlers.StreamFeedbackUpdates)
+	apiGroup.GET(apiRouteSiteInstallStatus, siteHandlers.InstallStatus)
 	apiGroup.GET(apiRouteSiteVisitStats, siteHandlers.VisitStats)
 	apiGroup.GET(apiRouteSiteVisitTrend, siteHandlers.VisitTrend)
 	apiGroup.GET(apiRouteSiteVisitAttribution, siteHandlers.VisitAttribution)

@@ -5594,11 +5594,13 @@ Pull request delivery remains separate.
   Goal: Take a new operator from sign-in to the first recorded event.
   Requirements: Replace the empty dashboard of an account without sites with a four-step setup flow: name and address, collectors and traffic profile, install snippets, and live verification through the F029 install status. Let an operator leave and resume setup from the site.
   Validation: Browser tests cover the first sign-in, each step, resumed setup, and verification after a test event.
-- [ ] [F029] (P1) Report install status and blocked origins for each collector.
+- [-] [F029] (P1) Report install status and blocked origins for each collector.
   Goal: Confirm in the dashboard that each installed collector sends data from an allowed origin.
   Evidence: `PRD.md` names misconfigured allowed origins as the first risk. The dashboard shows no install status and no rejected requests.
   Requirements: For the feedback widget, subscribe form, traffic pixel or daily counter, and LA Sentry client, show Waiting for the first event or the time and origin of the last accepted event. Record recent requests rejected for a disallowed origin, and show each origin with an action that adds it to the allowed origins.
   Validation: API and browser tests cover the waiting state, an accepted event, and a rejected origin that the operator then allows.
+  Result: `GET /api/sites/:id/install-status` reads accepted events from the stored feedback, subscribers, visits, daily counts, and errors, so accepted requests need no new write. `site_blocked_origins` stores the collector, origin, and time of at most 20 rejections for each site, and no visitor data. Daily counts report a UTC date, because they store no time or origin. The Go tests and the simulated dashboard checks pass.
+  Remaining: Run the browser test in `dashboard-install-status.spec.js`. Show the install status in the mobile app in a separate issue if operators need it.
 - [x] [F028] (P1) {B170,B178} Resolve visitor countries and regions from local IP data.
   Report country and first-level region for eligible public IPs in detailed traffic, including stored visits.
   Use a local, versioned database and show IP estimates with their source. Store optional context-only browser timezone on incoming visits.

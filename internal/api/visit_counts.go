@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -34,6 +35,7 @@ func NewVisitCountHandler(database *gorm.DB, now func() time.Time) gin.HandlerFu
 type visitCountHandler struct {
 	database *gorm.DB
 	now      func() time.Time
+	logger   *zap.Logger
 }
 
 func (h *visitCountHandler) collect(context *gin.Context) {
@@ -96,6 +98,7 @@ func (h *visitCountHandler) collect(context *gin.Context) {
 	case errors.Is(err, errCountProfile):
 		context.JSON(http.StatusConflict, gin.H{jsonKeyError: errorValueTrafficProfileConflict})
 	case errors.Is(err, errCountOrigin):
+		recordBlockedOrigin(context, h.database, h.logger, siteID, model.SiteCollectorTraffic, origin)
 		context.JSON(http.StatusForbidden, gin.H{jsonKeyError: "origin_forbidden"})
 	default:
 		storageUnavailable(context, operation, err)
@@ -109,5 +112,5 @@ var (
 
 // VisitCountHandler supplies the aggregate collector for the public API.
 func (h *PublicHandlers) VisitCountHandler() gin.HandlerFunc {
-	return NewVisitCountHandler(h.database, time.Now)
+	return (&visitCountHandler{database: h.database, now: time.Now, logger: h.logger}).collect
 }

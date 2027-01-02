@@ -1059,7 +1059,7 @@ func (handlers *SiteHandlers) DeleteSite(context *gin.Context) {
 	}
 
 	deleteErr := handlers.database.Transaction(func(transaction *gorm.DB) error {
-		for _, record := range []any{&model.SiteVisit{}, &model.SiteVisitRollup{}, &model.SiteVisitCount{}, &model.Subscriber{}, &model.TrafficReportSchedule{}, &model.PortfolioTrafficReportDefinitionSite{}} {
+		for _, record := range []any{&model.SiteVisit{}, &model.SiteVisitRollup{}, &model.SiteVisitCount{}, &model.Subscriber{}, &model.TrafficReportSchedule{}, &model.PortfolioTrafficReportDefinitionSite{}, &model.SiteBlockedOrigin{}} {
 			if err := transaction.Where(map[string]any{"site_id": site.ID}).Delete(record).Error; err != nil {
 				return err
 			}

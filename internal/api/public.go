@@ -267,10 +267,12 @@ func (h *PublicHandlers) CreateFeedback(context *gin.Context) {
 	refererHeader := strings.TrimSpace(context.GetHeader("Referer"))
 	allowedOrigins := mergedAllowedOrigins(site.AllowedOrigin, site.WidgetAllowedOrigins)
 	if !isOriginAllowed(allowedOrigins, originHeader, refererHeader, "") {
+		recordBlockedOrigin(context, h.database, h.logger, site.ID, model.SiteCollectorWidget, originHeader, refererHeader)
 		context.JSON(403, gin.H{"error": "origin_forbidden"})
 		return
 	}
 	if sourceURL != "" && !isOriginAllowed(allowedOrigins, "", "", sourceURL) {
+		recordBlockedOrigin(context, h.database, h.logger, site.ID, model.SiteCollectorWidget, sourceURL)
 		context.JSON(http.StatusForbidden, gin.H{"error": "origin_forbidden"})
 		return
 	}
@@ -645,6 +647,7 @@ func (h *PublicHandlers) WidgetConfig(context *gin.Context) {
 		refererHeader := strings.TrimSpace(context.GetHeader("Referer"))
 		allowedOrigins := mergedAllowedOrigins(site.AllowedOrigin, site.WidgetAllowedOrigins)
 		if !isOriginAllowed(allowedOrigins, originHeader, refererHeader, "") {
+			recordBlockedOrigin(context, h.database, h.logger, site.ID, model.SiteCollectorWidget, originHeader, refererHeader)
 			context.JSON(http.StatusForbidden, gin.H{"error": "origin_forbidden"})
 			return
 		}
@@ -697,6 +700,7 @@ func (h *PublicHandlers) CreateSubscription(context *gin.Context) {
 	refererHeader := strings.TrimSpace(context.GetHeader("Referer"))
 	allowedOrigins := mergedAllowedOrigins(site.AllowedOrigin, site.SubscribeAllowedOrigins)
 	if !isOriginAllowed(allowedOrigins, originHeader, refererHeader, "") {
+		recordBlockedOrigin(context, h.database, h.logger, site.ID, model.SiteCollectorSubscribe, originHeader, refererHeader)
 		context.JSON(http.StatusForbidden, gin.H{"error": "origin_forbidden"})
 		return
 	}
