@@ -50,6 +50,7 @@ const (
 	apiRouteSiteTeamMember            = "/sites/:id/team/:member_id"
 	apiRouteSiteMobileApps            = "/sites/:id/mobile-apps"
 	apiRouteSiteMessages              = "/sites/:id/messages"
+	apiRouteSiteInstallStatus         = "/sites/:id/install-status"
 	apiRouteSiteVisitStats            = "/sites/:id/visits/stats"
 	apiRouteSiteVisitTrend            = "/sites/:id/visits/trend"
 	apiRouteSiteVisitAttribution      = "/sites/:id/visits/attribution"

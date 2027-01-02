@@ -62,6 +62,7 @@ type SentryHandlers struct {
 	rateWindow        time.Duration
 	rateCountersByKey map[string]sentryBrowserRateCounter
 	rateCountersMutex sync.Mutex
+	blockedOrigins    *blockedOriginRecorder
 }
 
 type sentryBrowserRateCounter struct {
@@ -168,6 +169,7 @@ func NewSentryHandlers(database *gorm.DB, logger *zap.Logger, emailSender EmailS
 		publicBaseURL:     strings.TrimRight(strings.TrimSpace(publicBaseURL), "/"),
 		rateWindow:        sentryBrowserRateWindowSeconds * time.Second,
 		rateCountersByKey: make(map[string]sentryBrowserRateCounter),
+		blockedOrigins:    newBlockedOriginRecorder(database, logger),
 	}
 }
 
@@ -221,6 +223,7 @@ func (handlers *SentryHandlers) CaptureBrowserError(context *gin.Context) {
 	originHeader := strings.TrimSpace(context.GetHeader("Origin"))
 	refererHeader := strings.TrimSpace(context.GetHeader("Referer"))
 	if !isOriginAllowed(site.AllowedOrigin, originHeader, refererHeader, "") {
+		handlers.blockedOrigins.record(context, site.ID, model.SiteCollectorSentry, originHeader, refererHeader)
 		context.JSON(http.StatusForbidden, gin.H{jsonKeyError: errorValueOriginForbidden})
 		return
 	}

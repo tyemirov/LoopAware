@@ -8,6 +8,7 @@ The Bootstrap frontend consumes the [HTTP API](api.md). Features include:
 
 - Account Settings modal with avatar, email, role badge, reports, and inactivity controls
 - Site creation available to every authenticated user, with an owner email supplied at creation. New site details stay unsaved until the operator selects Create site. The form starts with the operator's own email as the owner. It adds `https://` to a bare domain, such as `myblog.com`, and the operator must choose Individual visits or Daily counts only. The traffic profile stays editable until creation. Edits to existing sites save automatically.
+- Install status for the feedback widget, subscribe form, traffic pixel or daily counter, and LA Sentry, with the time and origin of the last accepted event. It lists up to 20 addresses that LoopAware rejected in the last 30 days, and a site manager can allow one from the list. When one client sends several new addresses for a site, LoopAware records the first at once and doubles the wait before each further new address, from 1 second up to 1 hour. An address rejected during the wait appears after a later request. Events from the dashboard test pages do not count.
 - Site metadata and ownership changes available to site managers. Global administrators also see all sites
 - Owner/creator/admin editor for site metadata, with per-site team member emails managed from the Admin dashboard section
 - Selected-site traffic report scheduling with recipient selection for only the manager, the whole site team, or checked team members

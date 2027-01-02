@@ -39,6 +39,7 @@ For aggregate sites, it reports all retained accepted-request counts.
 | `GET`   | `/api/sites/:id/subscribers/export`   | manager/team member | Download subscribers as CSV                                                                   |
 | `PATCH` | `/api/sites/:id/subscribers/:subscriber_id` | manager | Update a subscriber’s status (confirm or unsubscribe)                                             |
 | `DELETE`| `/api/sites/:id/subscribers/:subscriber_id` | manager | Delete a subscriber                                                                                |
+| `GET`   | `/api/sites/:id/install-status`       | manager/team member | Last accepted event of each collector, and the origins that were rejected in the last 30 days. Times are Unix seconds. Daily counts report a UTC date |
 | `GET`   | `/api/sites/:id/visits/stats`         | manager/team member | Aggregate visit and unique visitor counts plus recent visits and top pages (optional `interval=all\|1day\|7days\|30days`) |
 | `GET`   | `/api/sites/:id/visits/export`        | manager/team member | Download traffic visits as CSV (optional `interval=all\|1day\|7days\|30days`)                      |
 | `GET`   | `/api/sites/:id/sentry/issues`        | manager/team member | List grouped developer error issues for a site                                                |

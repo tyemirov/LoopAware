@@ -28,12 +28,13 @@ const (
 
 // NewVisitCountHandler constructs the aggregate collector with its storage and UTC clock.
 func NewVisitCountHandler(database *gorm.DB, now func() time.Time) gin.HandlerFunc {
-	return (&visitCountHandler{database: database, now: now}).collect
+	return (&visitCountHandler{database: database, now: now, blockedOrigins: newBlockedOriginRecorder(database, nil)}).collect
 }
 
 type visitCountHandler struct {
-	database *gorm.DB
-	now      func() time.Time
+	database       *gorm.DB
+	now            func() time.Time
+	blockedOrigins *blockedOriginRecorder
 }
 
 func (h *visitCountHandler) collect(context *gin.Context) {
@@ -96,6 +97,7 @@ func (h *visitCountHandler) collect(context *gin.Context) {
 	case errors.Is(err, errCountProfile):
 		context.JSON(http.StatusConflict, gin.H{jsonKeyError: errorValueTrafficProfileConflict})
 	case errors.Is(err, errCountOrigin):
+		h.blockedOrigins.record(context, siteID, model.SiteCollectorTraffic, origin)
 		context.JSON(http.StatusForbidden, gin.H{jsonKeyError: "origin_forbidden"})
 	default:
 		storageUnavailable(context, operation, err)
@@ -109,5 +111,5 @@ var (
 
 // VisitCountHandler supplies the aggregate collector for the public API.
 func (h *PublicHandlers) VisitCountHandler() gin.HandlerFunc {
-	return NewVisitCountHandler(h.database, time.Now)
+	return (&visitCountHandler{database: h.database, now: time.Now, blockedOrigins: h.blockedOrigins}).collect
 }

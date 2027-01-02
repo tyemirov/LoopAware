@@ -38,6 +38,10 @@ Pull request delivery remains separate.
 
 ## BugFixes
 
+- [ ] [B347] (P2) Restore the 390px sign-in step of the shared UI browser tests.
+  Evidence: `shared recovery preserves one site mutation at 390px` in `shared-ui-migration.spec.js` fails on `master` at `366208462579`. The header reduces the stubbed Google button on `/login` to a small icon, and `.mpr-header__inner` intercepts the click. The pages load `mpr-ui@latest`, so a header change can reach them without a repository change.
+  Requirements: Find out whether the real Google button has the same problem at 390px. Correct the page or the test stub accordingly.
+  Validation: `LOOPAWARE_TEST_SUITE=test:shared-ui` passes at 390px and 1280px.
 - [x] [B195] (P1) Restore the dependency security audit.
   The hosted Static checks job stopped in `make security-audit` on December 23, 2026. `govulncheck` reported six vulnerabilities in the Go 1.27.4 standard library, including GO-2026-7051, which also affects `golang.org/x/net` v0.62.0. The npm audit then reported GHSA-rfgr-cjwv-66j6 in `semver` for the test and mobile lockfiles.
   The Go version is now 1.27.5 in `go.mod`, the production build image, the container base audit, and the first-failure checks. `golang.org/x/net` is v0.64.0, which also updates `golang.org/x/crypto` and `golang.org/x/text`. The affected lockfiles resolve `semver` 6.3.2 and 7.8.6 within the existing ranges.
@@ -5594,11 +5598,15 @@ Pull request delivery remains separate.
   Goal: Take a new operator from sign-in to the first recorded event.
   Requirements: Replace the empty dashboard of an account without sites with a four-step setup flow: name and address, collectors and traffic profile, install snippets, and live verification through the F029 install status. Let an operator leave and resume setup from the site.
   Validation: Browser tests cover the first sign-in, each step, resumed setup, and verification after a test event.
-- [ ] [F029] (P1) Report install status and blocked origins for each collector.
+- [x] [F029] (P1) Report install status and blocked origins for each collector.
   Goal: Confirm in the dashboard that each installed collector sends data from an allowed origin.
   Evidence: `PRD.md` names misconfigured allowed origins as the first risk. The dashboard shows no install status and no rejected requests.
   Requirements: For the feedback widget, subscribe form, traffic pixel or daily counter, and LA Sentry client, show Waiting for the first event or the time and origin of the last accepted event. Record recent requests rejected for a disallowed origin, and show each origin with an action that adds it to the allowed origins.
   Validation: API and browser tests cover the waiting state, an accepted event, and a rejected origin that the operator then allows.
+  Result: `GET /api/sites/:id/install-status` reads accepted events from the stored feedback, subscribers, visits, daily counts, and errors, so accepted requests need no new write. `site_blocked_origins` stores the collector, origin, and time of at most 20 rejections for each site, and no visitor data. Daily counts report a UTC date, because they store no time or origin. The Go tests and the simulated dashboard checks pass.
+  Review: A code review found 13 defects before the merge, and an independent review of the corrections found four more. All are corrected. They covered the accepted-event time and source of LA Sentry, subscriptions, and sample visits, origins that contain a list separator, and dashboard saves of bare domains and of addresses that the server refuses.
+  Backoff: One client records its first new origin for a site at once. The wait before each further new origin doubles from 1 second to 1 hour and resets after two quiet hours. An IPv6 /64 network counts as one client. The state stays in memory.
+  Validation: The Go unit tests and all 26 browser cases of `test:install-status` pass.
 - [x] [F028] (P1) {B170,B178} Resolve visitor countries and regions from local IP data.
   Report country and first-level region for eligible public IPs in detailed traffic, including stored visits.
   Use a local, versioned database and show IP estimates with their source. Store optional context-only browser timezone on incoming visits.

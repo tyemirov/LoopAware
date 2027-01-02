@@ -65,6 +65,7 @@ func TestTrafficIdentityPopulatedSchemaIsStable(testingT *testing.T) {
 			&model.SiteHealthMonitor{ID: monitorID, SiteID: site.ID, TargetURL: testSiteAllowedOriginValue, RecipientEmail: testOwnerEmailValue},
 			&model.SiteHealthEvent{ID: storage.NewID(), SiteID: site.ID, MonitorID: monitorID, Kind: "check", Status: "up", TargetURL: testSiteAllowedOriginValue},
 			&model.BillingCheckout{ID: storage.NewID(), UserEmail: testOwnerEmailValue, Environment: "sandbox", Plan: model.BillingPlanPro, PriceID: "pri_test", TransactionID: "txn_test"},
+			&model.SiteBlockedOrigin{SiteID: "blocked-site", Collector: model.SiteCollectorWidget, Origin: "https://blocked.example", LastRejectedAt: time.Now().UTC()},
 		} {
 			require.NoError(testingT, database.Create(row).Error)
 		}

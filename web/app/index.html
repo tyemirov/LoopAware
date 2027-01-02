@@ -640,6 +640,24 @@
                 </form>
               </div>
             </div>
+            <div class="card shadow-sm mb-4 d-none" id="install-status-card">
+              <div class="card-header">
+                <div class="d-flex align-items-center justify-content-between">
+                  <h5 class="mb-0">Install status</h5>
+                  <button id="install-status-refresh" type="button" class="btn btn-sm btn-outline-secondary">Check again</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <p id="install-status-message" class="small text-danger mb-2 d-none" role="status"></p>
+                <ul id="install-status-collectors" class="list-unstyled small mb-0"></ul>
+                <p class="form-text mb-0">To check an install, open your page and send a test message, sign up, or visit it.</p>
+                <div id="install-status-blocked" class="mt-3 d-none">
+                  <h6 class="fw-semibold mb-1">Blocked addresses</h6>
+                  <p class="form-text mt-0 mb-2">These addresses sent data that LoopAware rejected. Allow an address only if the site is yours.</p>
+                  <ul id="install-status-blocked-list" class="list-unstyled small mb-0"></ul>
+                </div>
+              </div>
+            </div>
             <div class="mb-3" role="navigation" aria-label="Dashboard sections">
               <ul class="nav nav-tabs nav-justified w-100" id="dashboard-section-tabs">
                 <li class="nav-item" role="presentation">
@@ -2059,6 +2077,8 @@
         var autoSavePending = false;
         var autoSaveInFlight = false;
         var autoSaveCandidate = null;
+        // Addresses that the operator allowed from the blocked list and that no save has confirmed or refused.
+        var unsavedAllowedOrigins = [];
         var saveModeManual = 'manual';
         var saveModeAuto = 'auto';
         var autoSavePendingMode = saveModeAuto;
@@ -2108,6 +2128,13 @@
         var apiSiteTrafficReportScheduleSuffix = '/traffic-report-schedule';
         var apiSiteTrafficReportTestSuffix = '/traffic-report-schedule/test';
         var apiSiteHealthMonitorSuffix = '/health-monitor';
+        var apiSiteInstallStatusSuffix = '/install-status';
+        var installStatusCard = document.getElementById('install-status-card');
+        var installStatusRefreshButton = document.getElementById('install-status-refresh');
+        var installStatusMessage = document.getElementById('install-status-message');
+        var installStatusCollectorsList = document.getElementById('install-status-collectors');
+        var installStatusBlockedSection = document.getElementById('install-status-blocked');
+        var installStatusBlockedList = document.getElementById('install-status-blocked-list');
         var apiSiteHealthMonitorCheckSuffix = '/health-monitor/check';
         var apiSiteSentryIssuesSuffix = '/sentry/issues';
         var apiSiteSentryTokenSuffix = '/sentry/token';
@@ -3008,6 +3035,15 @@
         }
         // A domain without a protocol, such as myblog.com or myblog.com:8443.
         var bareDomainPattern = /^(?:[^\s.:\/?#@]+\.)+[^\s\d.:\/?#@][^\s.:\/?#@]*(?::\d+)?\/?$/;
+        // Returns the origin that browsers send, without a default port and with an encoded international domain.
+        function originFromBareDomain(bareDomain) {
+          var address = 'https://' + bareDomain;
+          try {
+            return new URL(address).origin;
+          } catch (error) {
+            return address;
+          }
+        }
         function splitAllowedOrigins(value) {
           if (!value) {
             return [];
@@ -3019,7 +3055,7 @@
           return normalizedValue.split(/[,;\s]+/).filter(function(part) {
             return Boolean(part);
           }).map(function(part) {
-            return bareDomainPattern.test(part) ? 'https://' + part : part;
+            return bareDomainPattern.test(part) ? originFromBareDomain(part) : part;
           });
         }
         function primaryAllowedOrigin(value) {
@@ -5496,6 +5532,7 @@
             return;
           }
           loadVisitStats();
+          loadInstallStatus();
           if (!state.selectedSiteId) {
             renderFeedbackPlaceholder(siteSearchQuery ? statusNoSiteMatches : statusMessages.select_site || '');
             renderTeamMembers([]);
@@ -8558,6 +8595,94 @@
           return site && typeof site.allowed_origin === 'string' ? site.allowed_origin.trim().split(/\s|,/)[0] || '' : '';
         }
 
+        function installCollectorLabel(collector) {
+          var labels = {
+            widget: 'Feedback widget',
+            subscribe: 'Subscribe form',
+            traffic: selectedTrafficIsAggregate() ? 'Daily counter' : 'Traffic pixel',
+            sentry: 'LA Sentry'
+          };
+          return labels[collector];
+        }
+
+        function describeInstallCollector(record) {
+          if (record.last_accepted_date) {
+            return 'Last counted on ' + record.last_accepted_date + ' (UTC)';
+          }
+          if (!record.last_accepted_at) {
+            return 'Waiting for the first event';
+          }
+          return 'Last event ' + formatDateTime(record.last_accepted_at) + (record.origin ? ' from ' + record.origin : '');
+        }
+
+        function renderInstallStatus(payload) {
+          installStatusMessage.classList.add('d-none');
+          installStatusCollectorsList.replaceChildren.apply(installStatusCollectorsList, payload.collectors.map(function(record) {
+            var item = document.createElement('li');
+            item.className = 'd-flex flex-wrap justify-content-between gap-2 mb-1';
+            item.dataset.installCollector = record.collector;
+            var label = document.createElement('span');
+            label.className = 'fw-semibold';
+            label.textContent = installCollectorLabel(record.collector);
+            var status = document.createElement('span');
+            status.className = record.last_accepted_at || record.last_accepted_date ? 'text-success' : 'text-muted';
+            status.textContent = describeInstallCollector(record);
+            item.append(label, status);
+            return item;
+          }));
+          installStatusBlockedList.replaceChildren.apply(installStatusBlockedList, payload.blocked_origins.map(function(record) {
+            var item = document.createElement('li');
+            item.className = 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-2';
+            item.dataset.blockedOrigin = record.origin;
+            var description = document.createElement('span');
+            var origin = document.createElement('span');
+            origin.className = 'fw-semibold text-break';
+            origin.textContent = record.origin;
+            description.append(origin, ' ' + record.collectors.map(installCollectorLabel).join(', ') + ', last blocked ' + formatDateTime(record.last_rejected_at));
+            item.append(description);
+            if (selectedSiteCanManage()) {
+              var allowButton = document.createElement('button');
+              allowButton.type = 'button';
+              allowButton.className = 'btn btn-sm btn-outline-primary';
+              allowButton.textContent = 'Allow';
+              allowButton.setAttribute('aria-label', 'Allow ' + record.origin);
+              allowButton.addEventListener('click', function() {
+                unsavedAllowedOrigins.push({ siteId: state.selectedSiteId, origin: record.origin });
+                editSiteOriginInput.value = normalizeAllowedOriginsList(editSiteOriginInput.value + ' ' + record.origin);
+                // An automatic save keeps the form, so a second address allowed during this save is not lost.
+                requestSiteSave(buildSiteSaveCandidate(), saveModeAuto);
+              });
+              item.append(allowButton);
+            }
+            return item;
+          }));
+          installStatusBlockedSection.classList.toggle('d-none', payload.blocked_origins.length === 0);
+        }
+
+        function loadInstallStatus() {
+          var siteIdentifier = state.selectedSiteId;
+          var hasSite = Boolean(siteIdentifier) && !isNewSiteSelected();
+          installStatusCard.classList.toggle('d-none', !hasSite);
+          if (installStatusCard.dataset.siteId !== siteIdentifier) {
+            installStatusCard.dataset.siteId = siteIdentifier;
+            renderInstallStatus({ collectors: [], blocked_origins: [] });
+          }
+          if (!hasSite) {
+            return;
+          }
+          fetchJSON(apiSiteUpdatePrefix + siteIdentifier + apiSiteInstallStatusSuffix).then(function(payload) {
+            if (state.selectedSiteId === siteIdentifier) {
+              renderInstallStatus(payload);
+            }
+          }).catch(function(error) {
+            if (state.selectedSiteId === siteIdentifier) {
+              installStatusMessage.textContent = error.message || statusMessages.load_failed;
+              installStatusMessage.classList.remove('d-none');
+            }
+          });
+        }
+        installStatusRefreshButton.addEventListener('click', loadInstallStatus);
+
         function readHealthMonitorPayload() {
           return {
             enabled: healthMonitorEnabledInput ? healthMonitorEnabledInput.checked === true : false,
@@ -9451,21 +9576,22 @@
         if (payload.name !== (site.name || '')) {
           return true;
         }
-        if (payload.allowed_origin !== normalizeAllowedOriginsList(site.allowed_origin || '')) {
+        // Compare with the stored text, so that a stored bare domain is saved with its protocol.
+        if (payload.allowed_origin !== (site.allowed_origin || '')) {
           return true;
         }
         if (normalizedOwnerEmail !== (site.owner_email || '')) {
           return true;
         }
-        var existingSubscribeOrigins = normalizeAllowedOriginsList(site.subscribe_allowed_origins || '');
+        var existingSubscribeOrigins = site.subscribe_allowed_origins || '';
         if (payload.subscribe_allowed_origins !== existingSubscribeOrigins) {
           return true;
         }
-        var existingWidgetOrigins = normalizeAllowedOriginsList(site.widget_allowed_origins || '');
+        var existingWidgetOrigins = site.widget_allowed_origins || '';
         if (payload.widget_allowed_origins !== existingWidgetOrigins) {
           return true;
         }
-        var existingTrafficOrigins = normalizeAllowedOriginsList(site.traffic_allowed_origins || '');
+        var existingTrafficOrigins = site.traffic_allowed_origins || '';
         if (payload.traffic_allowed_origins !== existingTrafficOrigins) {
           return true;
         }
@@ -9642,6 +9768,17 @@
         scheduleAutoSave();
       }
 
+      // Removes the addresses that the save sent from the unsaved Allow clicks, and returns them.
+      function takeSentAllowedOrigins(candidate) {
+        var sentOrigins = splitAllowedOrigins(candidate.payload.allowed_origin);
+        var wasSent = function(entry) {
+          return entry.siteId === candidate.siteId && sentOrigins.includes(entry.origin);
+        };
+        var takenOrigins = unsavedAllowedOrigins.filter(wasSent).map(function(entry) { return entry.origin; });
+        unsavedAllowedOrigins = unsavedAllowedOrigins.filter(function(entry) { return !wasSent(entry); });
+        return takenOrigins;
+      }
+
       function updateSite(candidate, saveMode) {
         var endpoint = apiSiteUpdatePrefix + candidate.siteId;
         fetchJSON(endpoint, {
@@ -9651,10 +9788,14 @@
           },
           body: JSON.stringify(candidate.payload)
         }).then(function(payload) {
+          takeSentAllowedOrigins(candidate);
           var shouldKeepValidationFeedback = saveMode === saveModeAuto && !isSiteFormValidForAutosave();
           var index = state.sites.findIndex(function(item) { return item.id === payload.id; });
           var originsChanged = index >= 0 && (state.sites[index].allowed_origin !== payload.allowed_origin ||
             state.sites[index].traffic_allowed_origins !== payload.traffic_allowed_origins);
+          var installOriginsChanged = index >= 0 && ['allowed_origin', 'widget_allowed_origins', 'subscribe_allowed_origins', 'traffic_allowed_origins'].some(function(field) {
+            return state.sites[index][field] !== payload[field];
+          });
           if (index >= 0) {
             state.sites[index] = payload;
           }
@@ -9664,6 +9805,9 @@
             // Page links exist only for addresses at the allowed origins.
             loadVisitStats();
           }
+          if (renderOptions && installOriginsChanged && payload.id === state.selectedSiteId) {
+            loadInstallStatus();
+          }
           if (shouldKeepValidationFeedback) {
             validateSiteForm(validationFocusModeSilent);
           } else {
@@ -9671,6 +9815,18 @@
           }
           finalizeAutoSave();
         }).catch(function(error) {
+          // A refused address must not stay in the form, because every later save would send it again.
+          var refusedOrigins = takeSentAllowedOrigins(candidate);
+          if (refusedOrigins.length > 0 && candidate.siteId === state.selectedSiteId) {
+            editSiteOriginInput.value = splitAllowedOrigins(editSiteOriginInput.value).filter(function(origin) {
+              return !refusedOrigins.includes(origin);
+            }).join(' ');
+            // A waiting save still contains the refused address. Save the other edits from the corrected form.
+            clearTimeout(autoSaveTimerId);
+            autoSaveTimerId = null;
+            autoSaveCandidate = null;
+            autoSavePending = true;
+          }
           setFormStatus(error.message || buttonLabels.save_failed || '', formStatusDangerClass);
           finalizeAutoSave();
         });
