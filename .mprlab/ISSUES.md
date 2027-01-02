@@ -4128,10 +4128,12 @@ Pull request delivery remains separate.
   Open decision: Disable auto logout by default, or keep it enabled with a reminder after at least 30 minutes.
   Requirements: Apply the selected default. Store the operator's choice with the account through the API so that every browser uses it.
   Validation: Browser tests cover the default, a saved account preference in a second browser context, and the reminder timing.
-- [ ] [I073] (P1) {B190} Prefill and explain the new-site inputs.
+- [-] [I073] (P1) {B190} Prefill and explain the new-site inputs.
   Evidence: The new-site Owner email field starts empty. Allowed origins rejects a bare domain such as `myblog.com` because the value must include a protocol. Traffic collection appears as a dropdown with one sentence of help, and the choice is permanent after creation.
   Requirements: Prefill Owner email with the signed-in account email. Accept a bare hostname and store it with `https://`. Present Individual visits and Daily counts only as an explicit choice that states the stored data and available metrics of each.
   Validation: Browser tests cover the prefilled email, bare-domain normalization, and the selected traffic profile after creation.
+  Result: The new-site form has no default traffic profile, and Create site asks for a choice. Every allowed-origin field adds `https://` to a bare domain and rejects a value without a domain. The Tab key handler is removed, because it skipped the traffic choice and the Create site button. Simulated checks of the dashboard page pass.
+  Remaining: Run the browser tests in `dashboard-site-actions.spec.js`, `dashboard-allowed-origins.spec.js`, `dashboard-aggregate.spec.js`, and `shared-ui-migration.spec.js`.
 - [x] [I072] (P1) {B189,F028} Merge traffic geography across location sources.
   Web, mobile, and scheduled reports group visits by verified country and subdivision. Maps use complete country totals and trusted coordinate points, with browser hints shown as context. The DB-IP credit follows the selected traffic even when the ranked rows exclude its estimates.
   HTTP checks covered shared IPs, changing networks, anonymous page views, historical IP data, aliases, partial edge evidence, and ranking before the row limit. The affected Go packages passed under the race detector. Chromium dashboard, surface, proxy, and resource checks passed, along with the mobile component, API, type, and staging checks. The independent review verified the fixes. Validation followed the requested focused scope.
