@@ -5296,13 +5296,13 @@ Pull request delivery remains separate.
 
   Resolution: The current CLI validates 338 active and 104 archived issues. A comparison with the previous tracker accounted for all 438 records. I035 closed after B081 removed its Expo dependency. All 68 dependency references resolve without a cycle. The site identifier issue is B196. B088 still refers to B087.
   Changed files: the active tracker, its renamed archive, the format specification and .mprlab/runtime.yml.
-- [-] [I417] (P1) Let a release keep each part that did not change.
+- [x] [I417] (P1) Let a release keep each part that did not change.
   Goal: A LoopAware release builds and publishes only the parts that changed. The backend image, the website, the npm package and the mobile application keep their published versions when nothing in them changed.
   Evidence: Each release published all four parts. The `@loopaware/react-native` versions from `1.1.20` through `27.101.211929` differ only in the `version` field of `package.json`.
   Requirements: Declare `inputs` for each artifact in the manifest. Include each file that its build reads.
-  Dependency: FWD I322 adds `inputs`. An earlier FWD rejects this manifest, so merge this change only after a FWD release with I322 is installed.
-  Validation: The FWD I322 code compiles the manifest and can keep all four artifacts. With only the declared inputs, the backend compiles for Linux, npm packs the client, and the mobile store source is prepared. `go test ./cmd/configaudit` and the iOS release check pass. FWD 9.3.70 rejects `inputs`, as expected.
-  Remaining: Run `make validate` and `make deployment-npm-visibility-check` with an installed FWD release that has I322.
+  Dependency: FWD I322 adds `inputs`. FWD v9.3.71 contains it. FWD 9.3.70 and earlier reject this manifest.
+  Validation: The FWD I322 code compiles the manifest and can keep all four artifacts. With only the declared inputs, the backend compiles for Linux, npm packs the client, and the mobile store source is prepared. `go test ./cmd/configaudit` and the iOS release check pass.
+  Resolved (2027-01-01): The manifest declares `inputs` for all four artifacts, and the deployment guide explains them. With the installed FWD v9.3.71, `make validate` reports a valid manifest, and `make deployment-npm-visibility-check` passes with 26 tests.
 
 
 ## Maintenance
