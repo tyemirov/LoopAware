@@ -133,11 +133,21 @@ for (const originType of originTypes) {
     expect(String(updated[originType.apiField] || '')).toBe(secondOrigin);
   });
 
+  test(`${originType.name} allowed origins accept a bare domain`, async ({ page }) => {
+    await openSite(page, originType.name);
+    await page.locator(`input[${originType.placeholderAttribute}]`).fill('bare.example.com');
+    await page.locator(`button[${originType.addButtonAttribute}]`).click();
+    await expect(page.locator('#site-status')).toContainText('Site updated');
+    await expect(page.locator(`input[${originType.dataAttribute}]`).first()).toHaveValue('https://bare.example.com');
+    const updated = await loadSite();
+    expect(String(updated[originType.apiField] || '')).toBe('https://bare.example.com');
+  });
+
   test(`${originType.name} allowed origins invalid blocks save`, async ({ page }) => {
     await openSite(page, originType.name);
-    await page.locator(`input[${originType.placeholderAttribute}]`).fill('invalid.example.com');
+    await page.locator(`input[${originType.placeholderAttribute}]`).fill('ftp://invalid.example.com');
     await page.locator(`button[${originType.addButtonAttribute}]`).click();
-    await expect(page.locator('#site-status')).toContainText('Allowed origins must include protocol and hostname');
+    await expect(page.locator('#site-status')).toContainText('Enter each allowed origin as a website address');
     const updated = await loadSite();
     expect(String(updated[originType.apiField] || '')).toBe('');
   });
