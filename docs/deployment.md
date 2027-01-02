@@ -28,7 +28,9 @@ The manifest uses three catalogs:
 LoopAware uses the `fwd` command that the environment supplies. The repository does not select or require an FWD version.
 Keep each `binding` value unchanged. FWD uses it to identify existing deliveries.
 
-Gateway assigns a CalVer release version, which the bundled npm package also uses. The native store versions follow the platform settings below.
+Gateway assigns a CalVer release version. Each artifact lists the files and directories that it is built from in `inputs`.
+A release keeps the published version of an artifact when its `inputs` and its declaration did not change. Another artifact, including the npm package, gets the new release version.
+When a build needs a new path, add this path to `inputs`. The native store versions follow the platform settings below.
 
 Check the manifest with the installed Gateway. This command changes no file, host, or provider state:
 

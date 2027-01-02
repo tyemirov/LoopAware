@@ -7,6 +7,15 @@ mprlab_resources:
                 platforms:
                     - linux/amd64
               id: backend-image
+              inputs:
+                  - .dockerignore
+                  - Dockerfile
+                  - cmd/server
+                  - configs/geoip
+                  - go.mod
+                  - go.sum
+                  - internal
+                  - pkg
         mobile:
             - android:
                 package_name: com.mprlab.loopaware
@@ -15,17 +24,23 @@ mprlab_resources:
                 ios: mobile/scripts/build-store-artifact.mjs
               build_system: local
               id: mobile
+              inputs:
+                  - mobile
               ios:
                 bundle_identifier: com.mprlab.loopaware
                 export_intent: internal-only
               source: mobile/prepared
         npm_packages:
             - id: react-native-client
+              inputs:
+                  - clients/react-native
               package: '@loopaware/react-native'
               source: clients/react-native
         web_bundles:
             - format: directory
               id: website
+              inputs:
+                  - web
               source:
                 kind: directory
                 path: web

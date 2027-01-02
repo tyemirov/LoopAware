@@ -5296,6 +5296,13 @@ Pull request delivery remains separate.
 
   Resolution: The current CLI validates 338 active and 104 archived issues. A comparison with the previous tracker accounted for all 438 records. I035 closed after B081 removed its Expo dependency. All 68 dependency references resolve without a cycle. The site identifier issue is B196. B088 still refers to B087.
   Changed files: the active tracker, its renamed archive, the format specification and .mprlab/runtime.yml.
+- [-] [I417] (P1) Let a release keep each part that did not change.
+  Goal: A LoopAware release builds and publishes only the parts that changed. The backend image, the website, the npm package and the mobile application keep their published versions when nothing in them changed.
+  Evidence: Each release published all four parts. The `@loopaware/react-native` versions from `1.1.20` through `27.101.211929` differ only in the `version` field of `package.json`.
+  Requirements: Declare `inputs` for each artifact in the manifest. Include each file that its build reads.
+  Dependency: FWD I322 adds `inputs`. An earlier FWD rejects this manifest, so merge this change only after a FWD release with I322 is installed.
+  Validation: The FWD I322 code compiles the manifest and can keep all four artifacts. With only the declared inputs, the backend compiles for Linux, npm packs the client, and the mobile store source is prepared. `go test ./cmd/configaudit` and the iOS release check pass. FWD 9.3.70 rejects `inputs`, as expected.
+  Remaining: Run `make validate` and `make deployment-npm-visibility-check` with an installed FWD release that has I322.
 
 
 ## Maintenance
@@ -5551,13 +5558,13 @@ Pull request delivery remains separate.
 
 
 ## Features
+
 - [-] [F118] (P1) {I089} Take payment for the hosted plans online.
   Goal: A signed-in customer can pay for Pro or Business, and see the plan, without an email exchange.
   Evidence: On January 1, 2027, the pricing page offered $39 and $99 plans and a $49 founding price, and each one was sold by email.
   Requirements: Use `PaddleSubscriptionClient` from `github.com/tyemirov/utils`, so Paddle owns the payment state and no webhook is needed. Record which account opened each checkout. Do not send the account email to Paddle. Limit the founding price to 10 accounts. Keep payment off until the runtime YAML contains a complete `billing` section.
   Validation: All Go tests pass. The billing tests use a local stand-in for the Paddle API. All 23 request tests in `seo-public-pages.spec.js` pass. The browser tests in `plan-page.spec.js` cover payment links and session renewal.
   Remaining: Create the Paddle prices, keys, and website approval that `docs/billing.md` lists. Then add the `billing` section and its private inputs to the production configuration, link `/pricing` and Account Settings to `/plan/`, and complete a sandbox purchase.
-
 - [x] [F036] (P1) Open a top page in the browser from the Traffic tab.
   Goal: Operators can visit a page listed under the most visited pages, on web and mobile.
   Requirements: Return the address of the latest matching visit with each top page, without its query. Accept only addresses at the site's allowed or traffic origins, because visitors supply them. Keep a page as plain text when no complete address exists. On web, open a new tab. On mobile, show an error when the browser cannot open.
